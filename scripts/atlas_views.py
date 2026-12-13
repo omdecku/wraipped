@@ -23,6 +23,78 @@ def date_label(year, idx, ru):
     return f'{d.day} {m}' if ru else f'{m} {d.day}'
 
 
+def hour_marks(hours,ru):
+    """Fixed local-hour windows across the archive. The dial has its own live cursor."""
+    from signal_cards import _number
+    if (not isinstance(hours,(list,tuple)) or len(hours)!=24
+            or any(type(n) is not int or n<0 for n in hours) or not any(hours)):
+        return ''
+    peak=max(hours)
+    h=hours.index(peak)
+    def row(label,window,n):
+        unit=form(n,'сообщение','сообщения','сообщений') if ru else ('message' if n==1 else 'messages')
+        return (f'<div><dt><span>{label}</span> <b>{window}</b></dt>'
+                f'<dd><strong>{_number(n,ru)}</strong> {unit}</dd></div>')
+    top=row('Пиковый час' if ru else 'Peak hour',f'{h:02}:00–{h:02}:59',peak)
+    night=row('Ночью' if ru else 'At night','00:00–04:59',sum(hours[:5]))
+    scope='За весь период' if ru else 'Across the whole period'
+    return f'<div class="fact-line hour-marks"><p>{scope}</p><dl>{top}{night}</dl></div>'
+
+
+def overlap_mark(duration,ru):
+    """Already formatted interval. Never present overlap as time saved or lost."""
+    note=('Если сложить интервалы, не учитывая их пересечения, выйдет на' if ru else
+          'Adding overlapping intervals would have counted')
+    tail='больше.' if ru else 'extra.'
+    return (f'<p class="fact-line overlap-mark">{note} '
+            f'<span><strong>{E(duration)}</strong> {tail}</span></p>')
+
+
+def measured_caption(card,total,ru):
+    """Full-issue faces only. No private prose/metric extraction and no new payload fields."""
+    from signal_cards import NAMES, _number, _duration
+    def line(cls,number,unit):
+        return f'<p class="fact-line {cls}"><strong>{E(number)}</strong> <span>{E(unit)}</span></p>'
+    scene=card.get('insights')
+    signal=card.get('_signal',{})
+    if scene=='rhythm':
+        return hour_marks(signal.get('hours'),ru)
+    if card.get('metric_id')=='sessions' and card.get('layout')=='cycle':
+        count=int(card['metric'])
+        if not count or not total:return ''
+        mean=f'{total/count:.1f}'
+        return line('session-mean',mean.replace('.',',') if ru else mean,
+                    'сообщений в среднем за сессию' if ru else 'messages per session on average')
+    if scene=='comparison':
+        rows=card.get('_comparison')
+        if not rows or len(rows)<2:return ''
+        first,second=rows[:2]
+        delta=first[1]-second[1]
+        if delta<=0:return ''
+        a,b=NAMES[first[0]],NAMES[second[0]]
+        unit=form(delta,'сообщение','сообщения','сообщений') if ru else ('message' if delta==1 else 'messages')
+        label=f'Разница между {a} и {b}' if ru else f'Difference between {a} and {b}'
+        return (f'<dl class="fact-line agent-gap"><dt>{E(label)}</dt>'
+                f'<dd><strong>{_number(delta,ru)}</strong> {unit}</dd></dl>')
+    if scene=='terminal':
+        r=signal.get('rpg',{})
+        prompts=sum(r.get('native_turns',{}).values())
+        calls=sum(a.get('tools',0) for a in r.get('agents',{}).values())
+        if not prompts or not calls:return ''
+        value=f'{calls/prompts:.1f}'
+        number=value.removesuffix('.0').replace('.',',') if ru else value
+        word=form(int(value[:-2]),'вызов','вызова','вызовов') if value.endswith('.0') else 'вызова'
+        unit=f'{word} на промпт в среднем' if ru else 'calls per prompt on average'
+        sample=('Всего промптов: ' if ru else 'Prompts: ')+_number(prompts,ru)
+        return (f'<p class="fact-line terminal-rate"><strong>{number}</strong> '
+                f'<span>{unit} <small>{sample}</small></span></p>')
+    if scene=='waiting':
+        work=signal.get('_atlas',{}).get('activity',{})
+        if work.get('union_ms') and work.get('overlap_ms'):
+            return overlap_mark(_duration(work['overlap_ms'],ru),ru)
+    return ''
+
+
 def calendar_copy(signal,year,ru):
     days=signal['days']
     active=[i for i,n in enumerate(days) if n]
@@ -40,11 +112,24 @@ def calendar_copy(signal,year,ru):
         text+=(' Серия: ' if ru else ' Best run: ')+run('streak_start','streak')+'.'
     note=''
     if gap:
-        note=(f"Самая долгая пауза: {gap} {form(gap,'день','дня','дней')}" if ru else
-              f'Longest gap: {gap} day{"s" if gap!=1 else ""}')+' ('+run('break_start','longest_break')+').'
+        note=(f"Самый долгий пробел в записях: {gap} {form(gap,'день','дня','дней')}" if ru else
+              f'Longest gap in records: {gap} day{"s" if gap!=1 else ""}')+' ('+run('break_start','longest_break')+').'
     elif len(active)>1:
         note='Между этими датами ни одного пропуска.' if ru else 'No missing dates in between.'
     return head,text,note
+
+
+def calendar_heading(title,signal,year,ru):
+    """Accent only the number in our own verified streak label, never a date or editorial copy."""
+    from calendar import isleap
+    days=(signal or {}).get('days')
+    if (not isinstance(days,list) or len(days)!=365+isleap(year)
+            or not all(type(v) is int and v>=0 for v in days) or not any(days)):
+        return E(title)
+    n=streaks(days)['streak']
+    if title!=calendar_copy(signal,year,ru)[0]:
+        return E(title)
+    return f'<span class="streak-length">{n}</span>'+E(title[len(str(n)):])
 
 
 def calendar_facts(signal,year,ru):
@@ -68,7 +153,7 @@ def calendar_facts(signal,year,ru):
         items.append(dict(label=('Серия' if ru else 'Best run'), value=run('streak_start','streak'), kind='span'))
     if gap:
         dur=(f"{gap} {form(gap,'день','дня','дней')}" if ru else f'{gap} day{"s" if gap!=1 else ""}')
-        items.append(dict(label=('Самая долгая пауза' if ru else 'Longest gap'),
+        items.append(dict(label=('Самый долгий пробел в записях' if ru else 'Longest gap in records'),
                           value=dur, detail=run('break_start','longest_break'), kind='accent'))
     elif len(active)>1:
         items.append(dict(label=('Пропуски' if ru else 'Gaps'),
@@ -109,6 +194,28 @@ def best_commands(agents):
     return sorted(tally.items(),key=lambda row:(-row[1],row[0]))
 
 
+def prompt_peak(s,year,ru):
+    """A date distinct from the session record only when strictly higher."""
+    days=s['days']
+    idx=s['rpg']['busiest']['index']
+    if idx is None or not days or max(days)<=days[idx]:
+        return None
+    peak=days.index(max(days))
+    d=date(year,1,1)+timedelta(days=peak)
+    months='января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split()
+    label=f'{d.day} {months[d.month-1]}' if ru else date_label(year,peak,False)
+    return d,label,days[peak]
+
+
+def prompt_peak_markup(record,ru):
+    from signal_cards import _number
+    day,label,n=record
+    title='Пик сообщений' if ru else 'Most prompts'
+    unit=form(n,'сообщение','сообщения','сообщений') if ru else ('prompt' if n==1 else 'prompts')
+    return (f'<dl class="day-counterpoint"><dt>{title}<time datetime="{day.isoformat()}">{E(label)}</time></dt>'
+            f'<dd><strong>{_number(n,ru)}</strong> {unit}</dd></dl>')
+
+
 def presentation(scene,s,year,ru):
     """Single source for headlines, fact rows, HTML and Markdown. Empty if not earned."""
     from signal_cards import _duration, _number, NAMES, ranked
@@ -130,11 +237,11 @@ def presentation(scene,s,year,ru):
         months='января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split()
         month=months[d.month-1]
         title=pick(f'{weekday}, {d.day} {month}.',day(idx)+'.')
-        peak=s['days'].index(max(s['days']))
-        if idx!=peak and s['days'][peak]>total:
-            record=date(year,1,1)+timedelta(days=peak)
-            body=pick(f'Больше всего сообщений было {record.day} {months[record.month-1]}: {fmt(s["days"][peak])}.',
-                      f'Most prompts came on {day(peak)}: {fmt(s["days"][peak])}.')
+        record=prompt_peak(s,year,ru)
+        if record:
+            _,label,count=record
+            body=pick(f'Больше всего сообщений было {label}: {fmt(count)}.',
+                      f'Most prompts came on {label}: {fmt(count)}.')
         else:
             body=pick('В этот же день был пик сообщений.','Prompts peaked on the same day.')
         add(pick('Сообщения','Prompts'),fmt(total))
@@ -236,8 +343,8 @@ def presentation(scene,s,year,ru):
         hero=fmt(total)
         unit=(pick('вызовов и чтений скиллов','skill calls & reads') if soft else
               pick('подтверждённых запусков','confirmed activations'))
-        kicker=pick('Скиллы','Skills')
-        title=pick('Кто в основе?','The starting lineup.')
+        kicker=pick('Твои скиллы','Your skills')
+        title=pick('Что в ходу?','Most used skills')
         sources=skill.get('by_source')
         if sources:
             who=' · '.join(NAMES[k] for k in ('claude','codex','antigravity') if sources.get(k))
@@ -361,8 +468,27 @@ def skill_recap(signal,ru):
     else:
         meta=(f'{form(k,"запуск","запуска","запусков")} · {fmt(n)} {form(n,"разный скилл","разных скилла","разных скиллов")} · Claude Code'
               if ru else f'{"activation" if k==1 else "activations"} · {fmt(n)} {"skill" if n==1 else "skills"} · Claude Code')
-    return dict(count=fmt(k),meta=meta,
+    return dict(count=fmt(k),meta=meta,who=who,distinct=fmt(n),soft=bool(soft),
                 rows=[(name,fmt(count),count/top) for name,count in leaders])
+
+
+def skill_board(recap,ru):
+    """Standalone private collection. Equal counts get the same position."""
+    calls=('Вызовы и чтения' if ru else 'Calls and reads') if recap['soft'] else (
+        'Запуски' if ru else 'Activations')
+    unique='Разных скиллов' if ru else 'Distinct skills'
+    heading='Чаще всего' if ru else 'Most used'
+    places=[]
+    for j,(name,count,fill) in enumerate(recap['rows']):
+        if j==0 or count!=recap['rows'][j-1][1]:
+            place=j+1
+        places.append(f'<li style="--j:{j};--fill:{fill:.4f}"><em aria-hidden="true">{place:02}</em>'
+                      f'<span>{E(name)}</span><b>×{E(count)}</b><i aria-hidden="true"></i></li>')
+    return (f'<figure class="signal-visual skill-board"><figcaption>{E(recap["who"])}</figcaption>'
+            f'<div class="skill-recap"><dl class="skill-totals">'
+            f'<div><dt>{calls}</dt><dd>{E(recap["count"])}</dd></div>'
+            f'<div><dt>{unique}</dt><dd>{E(recap["distinct"])}</dd></div></dl>'
+            f'<ol aria-label="{heading}" class="skill-recap-list">{"".join(places)}</ol></div></figure>')
 
 
 def skill_recap_markup(recap):
@@ -410,13 +536,31 @@ def months(readings,year,peak,ru,slider):
     return (f'<figure class="signal-visual month-field measure-days" style="--months:{len(groups)}">'
             f'<div class="month-quilt">{tiles}</div>{slider(readings[s:e+1],peak-s,ru)}</figure>')
 
-def code_detail(s,ru):
-    """Fold verified source edits into a terminal reveal only when there is no separate chapter."""
+def terminal_edits(signal,ru,*,markdown=False):
+    """Gross confirmed Claude Code edits only; no Git history or other file totals."""
     from signal_cards import _number
-    c=s['_atlas']['code']
-    fmt=lambda n:_number(n,ru)
-    pair='+'+fmt(c['added'])+' / −'+fmt(c['removed'])
-    label='Сколько строк кода?' if ru else 'How many lines of code?'
-    text=(f"Подтверждённых правок: {fmt(c['changes'])}. Это строки, добавленные и удалённые в ходе работы. Один и тот же файл мог меняться несколько раз."
-          if ru else f"{fmt(c['changes'])} confirmed edits. Gross lines added and removed. The same file can change more than once.")
-    return dict(mode='receipt',label=label,sections=[dict(title='Claude Code · '+pair,text=text)])
+    code=signal.get('_atlas',{}).get('code',{})
+    if (not isinstance(code,dict)
+            or any(type(code.get(k)) is not int or code[k]<0 for k in ('changes','added','removed'))
+            or not code['changes']):
+        return [] if markdown else ''
+    count=code['changes']
+    edits=_number(count,ru)
+    plus='+'+_number(code['added'],ru)
+    minus='−'+_number(code['removed'],ru)
+    if markdown:
+        text=(f"Подтверждённых правок: {edits}. Это строки, добавленные и удалённые в ходе работы. Один и тот же файл мог меняться несколько раз."
+              if ru else f"{edits} confirmed edits. Gross lines added and removed. The same file can change more than once.")
+        return [f'### Claude Code · {plus} / {minus}',text]
+    label='Строки кода' if ru else 'Lines of code'
+    added,removed=('Добавлено','Удалено') if ru else ('Added','Removed')
+    if ru:
+        note=f"{edits} {form(count,'правка','правки','правок')} с учётом повторных"
+    else:
+        note=f"{edits} {'edit' if count==1 else 'edits'}, including repeat edits"
+    digits=max(7,len(plus),len(minus))
+    return (f'<aside class="code-diff" style="--digits:{digits}">'
+            f'<h2>{label} <span>· Claude Code</span></h2>'
+            f'<dl><div><dt>{added}</dt><dd>{plus}</dd></div>'
+            f'<div><dt>{removed}</dt><dd>{minus}</dd></div></dl>'
+            f'<p>{note}</p></aside>')

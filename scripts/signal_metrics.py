@@ -383,7 +383,7 @@ def _derive(s, stats):
 
 
 def _verify_rpg(s, stats, require, fixed_keys):
-    from signal_native import CATEGORIES, COMMANDS, MODELS, EFFORTS, SURFACES
+    from signal_native import CATEGORIES, COMMANDS, EFFORTS, SURFACES, valid_model_id
     from signal_price import validate_estimate
 
     def count(value):
@@ -401,7 +401,7 @@ def _verify_rpg(s, stats, require, fixed_keys):
     lang = stats.get('language_mix')
     require(type(lang) is dict and lang.keys() <= {'ru', 'en', 'mixed', 'other'} and
             all(map(count, lang.values())) and sum(lang.values()) == stats['user_turns'])
-    maps = {'models': MODELS, 'commands': COMMANDS, 'categories': CATEGORIES,
+    maps = {'commands': COMMANDS, 'categories': CATEGORIES,
             'effort': EFFORTS, 'surfaces': SURFACES}
     numbers = set(('tools bash autopilot subagents interrupts compactions plans work_ms '
                    'longest_turn_ms think_ms added removed new_files images skills skill_runs '
@@ -410,9 +410,11 @@ def _verify_rpg(s, stats, require, fixed_keys):
     for f, a in agents.items():
         nt, ns = r['native_turns'][f], r['native_sessions'][f]
         require(count(nt) and count(ns) and bool(nt) == bool(ns) and ns <= nt <= s['basis']['family_turns'][f])
-        require(type(a) is dict and a.keys() <= numbers.union(maps) and (not a or ns))
+        require(type(a) is dict and a.keys() <= numbers.union(maps, ('models',)) and (not a or ns))
         for key, value in a.items():
-            if key in maps:
+            if key == 'models':
+                require(type(value) is dict and value and all(valid_model_id(k) for k in value) and all(map(positive, value.values())))
+            elif key in maps:
                 require(type(value) is dict and value and value.keys() <= maps[key] and all(map(positive, value.values())))
             else:
                 require(positive(value))

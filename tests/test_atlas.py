@@ -151,7 +151,7 @@ class Atlas(unittest.TestCase):
         self.assertNotIn('347',note)
         self.assertNotIn('пауз',av.calendar_copy(dict(days=[0,5,0]),2026,True)[2])
         facts=av.calendar_facts(s,2026,True)
-        self.assertEqual([f['label'] for f in facts],['Период','Дней с сообщениями','Серия','Самая долгая пауза'])
+        self.assertEqual([f['label'] for f in facts],['Период','Дней с сообщениями','Серия','Самый долгий пробел в записях'])
         self.assertEqual(facts[1]['value'],'4')
         self.assertEqual(facts[3]['value'],'2 дня')
         self.assertEqual(facts[3]['detail'],'15 янв – 16 янв')

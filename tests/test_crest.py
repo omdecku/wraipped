@@ -1,5 +1,5 @@
 """Crest contracts. Sealed synthetic data only. No account or personal archive."""
-import json,re,sys,subprocess,tempfile,unittest
+import base64,hashlib,json,re,sys,subprocess,tempfile,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT),str(ROOT/'scripts')]
@@ -10,6 +10,114 @@ from rhythm import check_pacing
 from render import project_share
 
 class Crest(unittest.TestCase):
+    def test_curated_kinetics_and_metal_keep_earned_class_and_baked_fallback(self):
+        expected=('swarm','nautilus','swarm','ligature','keycap','ring',
+                  'helix','shuttle','iris','folio','bolt','cursor')
+        self.assertEqual(tuple(crest.SHAPES[k] for k,*_ in crest.ROLES),expected)
+        self.assertEqual(set(crest.KINETIC),{'swarm','nautilus','ligature','ring','shuttle','iris','folio'})
+        self.assertEqual(crest.METAL,{'cursor':'conductor','helix':'translator',
+                                      'keycap':'workbench','bolt':'voltage'})
+        self.assertTrue(set(crest.KINETIC).isdisjoint(crest.METAL))
+        for key,req,names,_ in crest.ROLES:
+            shape=crest.SHAPES[key]
+            self.assertEqual(crest.edition(req)['class_name'],names[0])
+            for ink,_,_ in crest.TIERS:
+                art=crest._bound_crest(key,ink,True)
+                self.assertIn('data-shape="'+shape+'"',art)
+                self.assertEqual(art.count('<canvas class="crest-motion"'),int(shape in crest.KINETIC))
+                self.assertEqual(art.count('data-motion="'+shape+'"'),int(shape in crest.KINETIC))
+                self.assertIn('src="'+crest._plate(key,ink)+'"',art)
+                self.assertEqual(art.count('data:image/'),1)
+            if shape in crest.METAL:
+                self.assertEqual(base64.b64decode(crest._plate(key,'epic').split(',')[1]),
+                    (ROOT/'assets/crests'/(crest.METAL[shape]+'-epic.webp')).read_bytes())
+        self.assertNotEqual(crest.NAMES['conductor'],crest.NAMES['foundry'])
+        for ink,*_ in crest.TIERS:
+            self.assertEqual(crest._plate('conductor',ink),crest._plate('foundry',ink))
+        with self.assertRaises(ValueError):crest._bound_crest('swarm','epic',True)
+
+    def test_art_direction_is_separate_from_earned_marks(self):
+        req=crest.ROLES[0][1]
+        role=crest.edition(req)
+        self.assertEqual(role['class_id'],'conductor')
+        self.assertEqual(len(crest.APPROVED_SHAPES),11)
+        fallback=crest.crest_art(req,True)
+        for option in (None, '', '/cursor', 'Cursor', 'cursor.webp', 'unapproved', ['cursor'], {}, True, '../conductor', '<svg>'):
+            self.assertEqual(crest.crest_art(req,True,shape=option),fallback)
+        for shape in crest.APPROVED_SHAPES:
+            face=crest.crest_art(req,True,shape=shape)
+            self.assertIn(f'data-shape="{shape}"',face)
+            self.assertIn('data-role="conductor"',face)
+            self.assertEqual(face.count('class="crest-motion"'),int(shape in crest.KINETIC))
+            self.assertEqual(crest.edition(req),role)
+        with self.assertRaises(ValueError):
+            project_share({'signal':{**role,'crest_shape':'cursor'}})
+
+    def test_same_fixture_two_art_directions_and_legacy_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d=Path(tmp)
+            snapshot=sample_native(d/'fake')
+            src=ROOT/'examples/signal-rpg-story.json'
+            deck=json.loads(src.read_text('utf8'))
+            chapter=next(c for c in deck['cards'] if c.get('insights')=='class')
+            role=crest.edition(snapshot['signal']['badge_ids'])
+            reports=[]
+            for j,option in enumerate((None,'cursor','ring',{'url':'unsafe-art-input'})):
+                if option is not None:chapter['crest_shape']=option
+                spec=d/f'card-{j}.json'
+                out=d/f'card-{j}.html'
+                spec.write_text(json.dumps(deck),encoding='utf8')
+                p=subprocess.run([sys.executable,'-B',str(ROOT/'scripts/render.py'),str(spec),str(out),
+                                  '--stats',str(d/'fake/stats.json')],capture_output=True)
+                self.assertEqual(p.returncode,0,p.stderr)
+                html=out.read_text('utf8')
+                expected=option if j in (1,2) else crest.SHAPES[role['class_id']]
+                self.assertIn(f'data-shape="{expected}"',html)
+                self.assertIn(crest._plate(role['class_id'],role['rarity'],shape=expected),html)
+                self.assertNotIn('unsafe-art-input',html)
+                reports.append(re.search(r'<script type="application/json" id="data">(.*?)</script>',html,re.S)[1])
+                self.assertNotIn('crest_shape',reports[-1])
+                self.assertEqual(json.loads(reports[-1])['share']['signal'],role)
+            self.assertEqual(len(set(reports)),1)
+
+    def test_eleven_approved_geometries_twelve_roles_four_inks(self):
+        # The WebP ALPH payload is losslessly encoded. A new light treatment
+        # can change RGB but not the mask, pose or camera of the model.
+        masks={}
+        self.assertGreaterEqual(len(crest.ROLES),12)
+        for key,req,_,_ in crest.ROLES:
+            colors=set()
+            role_masks=set()
+            for tier,_,_ in crest.TIERS:
+                uri=crest._plate(key,tier)
+                self.assertTrue(uri.startswith('data:image/webp;base64,'))
+                raw=base64.b64decode(uri.split(',',1)[1],validate=True)
+                self.assertLess(len(raw),125_000)
+                self.assertEqual(raw[30:34],b'ALPH')
+                length=int.from_bytes(raw[34:38],'little')
+                self.assertGreater(length,1024)
+                role_masks.add(hashlib.sha256(raw[38:38+length]).digest())
+                colors.add(hashlib.sha256(raw).digest())
+            self.assertEqual(len(colors),4)
+            self.assertEqual(len(role_masks),1,'Tier changed projected shape: '+key)
+            masks.setdefault(next(iter(role_masks)),set()).add(key)
+            ru=crest.crest_art(req,True)
+            en=crest.crest_art(list(reversed(req))+list(req),False)
+            self.assertEqual(ru.count('<img class="crest-object"'),1)
+            self.assertEqual(ru.partition('<figcaption')[0],en.partition('<figcaption')[0])
+            self.assertIn('data-form="'+key+'"',ru)
+            self.assertNotIn('<ellipse',ru)
+            mark=crest.edition(req)
+            for title in ('Проверяю кликом','The Click Tester'):
+                custom=crest.validate_projected({**mark,'archetype':title})
+                self.assertEqual(custom['class_id'],key)
+                self.assertEqual(custom['rarity'],mark['rarity'])
+        self.assertEqual(len(masks),11)
+        self.assertEqual([v for v in masks.values() if len(v)>1],[{'conductor','foundry'}])
+        for args in [('../private','epic'),('relay','../private'),('random','original')]:
+            with self.assertRaises(ValueError):
+                crest._plate(*args)
+
     def test_badge_criteria_not_population_or_actor_rank(self):
         for n,tier in [(0,'original'),(5,'original'),(6,'rare'),(11,'rare'),
                        (12,'epic'),(17,'epic'),(18,'legendary'),(22,'legendary')]:

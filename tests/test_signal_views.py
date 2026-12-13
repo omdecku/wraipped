@@ -48,7 +48,7 @@ class SignalViews(unittest.TestCase):
             data = json.loads(re.search(r'<script type="application/json" id="data">(.*?)</script>',doc,re.S)[1])
             return doc, md, data
 
-    def test_second_beat_keeps_exact_collector_metric_and_static_washer(self):
+    def test_second_beat_keeps_exact_collector_metric_and_meadow(self):
         fixture=json.loads((ROOT/'examples/signal-rpg-story.json').read_text(encoding='utf8'))
         card=self.story['cards'][1]=copy.deepcopy(fixture['cards'][1])
         self.assertEqual((card['kind'],card['layout'],card['metric_id']),('metric','cycle','sessions'))
@@ -56,7 +56,8 @@ class SignalViews(unittest.TestCase):
         raw=str(self.stats['share_metrics']['sessions'])
         self.assertEqual(data['cards'][1]['metric'],raw)
         chapter=doc.split('data-index="1"',1)[1].split('data-index="2"',1)[0]
-        self.assertEqual(chapter.count('class="cycle-drum"'),1)
+        self.assertNotIn('cycle-drum',chapter)
+        self.assertEqual(chapter.count('class="field-negative"'),1)
         self.assertEqual(chapter.count('class="metric-value"'),1)
         self.assertIn('>'+raw+'</div>',chapter)
         self.assertIn(raw,md.split('## ')[2])

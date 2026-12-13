@@ -123,22 +123,31 @@ def bind_signal(story, stats):
         raise ValueError('Never supply SIGNAL data in story JSON; choose insights by name')
     from atlas import bind
     signal = bind(verified_signal(stats or {}),(stats or {}).get('atlas'),(stats or {}).get('date_range'))
+    if any('crest_shape' in c and c.get('insights')!='class' for c in cards):
+        raise ValueError('Only the archetype chapter can select a crest_shape')
+    if any('_terminal_diff' in c or '_code_detail' in c for c in cards):
+        raise ValueError('Terminal edits belong to the renderer, not to editorial JSON')
     if 'atlas' in story or any('_atlas' in c or 'atlas' in c for c in cards):
         raise ValueError('Atlas belongs to the sealed collector, never to editorial JSON')
     if 'collectibles' in share and not approved:
         raise ValueError('Reviewed collectibles also require share.signal.class approval')
-    for c in cards:
-        if 'skill_recap' in c:
-            if c['skill_recap'] is not True or not signal or c.get('detail') or c.get('kind')!='text':
-                raise ValueError('Use skill_recap:true on a verified text chapter without a separate detail')
-            c['_skill_recap']=av.skill_recap(signal,story.get('language')=='ru')
+    if any('skill_recap' in c or '_skill_recap' in c for c in cards):
+        raise ValueError('Use one standalone rank with insights:toolkit, never a narrative attachment')
+    # Drop only the optional skills slot, not a narrative card. Never invent a zero.
+    slots=[c for c in elected if c['insights']=='toolkit']
+    if len(slots)>1 or any(c['kind']!='rank' for c in slots):
+        raise ValueError('Use a single dedicated skills rank')
+    if slots and (not signal or not available('toolkit',signal)):
+        cards.remove(slots[0])
+        elected.remove(slots[0])
+        if not cards:
+            raise ValueError('No verified skills and no other chapter to render')
     if story.get('composition')=='rhythm' and signal and signal.get('_atlas',{}).get('code',{}).get('changes'):
         if not any(c['insights']=='artifacts' for c in elected):
             terminal=next((c for c in elected if c['insights']=='terminal'),None)
             if not terminal or terminal.get('detail'):
                 raise ValueError('Keep verified code as artifacts or leave terminal detail free')
-            terminal['detail']=av.code_detail(signal,story.get('language')=='ru')
-            terminal['_code_detail']=True
+            terminal['_terminal_diff']=True
     if not elected and not approved:
         return
     if not signal or not sum(signal['hours']) or stats.get('time_basis') != 'UTC':
@@ -155,6 +164,11 @@ def bind_signal(story, stats):
             raise ValueError('No verified native observations for ' + card['insights'] + '; omit this card')
         if card['insights']=='class':
             crest.apply_copy(card,signal['badge_ids'],story.get('language')=='ru',signal['version']==2)
+        elif card['insights']=='toolkit':
+            ru=story.get('language')=='ru'
+            label,title,body=av.presentation('toolkit',signal,story['year'],ru)[0]
+            card.clear()
+            card.update(kind='rank', insights='toolkit', kicker=label, rubric=label, title=title, body=body)
         elif card['insights']=='badges':
             ru=story.get('language')=='ru'
             label='Твои бейджи' if ru else 'Your badges'
@@ -280,13 +294,16 @@ def _heatmap(readings, peak, year, ru):
             f'{_range(readings,peak,ru)}</figure>')
 
 
-def signal_scene(card, year, index, title, body, detail, ru):
+def signal_scene(card, year, index, title, body, detail, ru, *, hour_marks=False):
     scene, signal = card['insights'], card['_signal']
-    if scene in RPG_SCENES or scene == 'class' and signal['version'] == 2:
+    if scene in RPG_SCENES:
+        if scene=='terminal':
+            detail=av.terminal_edits(signal,ru) if card.get('_terminal_diff') else ''
         return rpg_scene(scene, signal, year, index, card['kicker'], title, body, detail, ru)
     if scene == 'class':
         from signal_cards import print_scene
-        return print_scene('class', ('','',[],[],''), index, card['kicker'],title,body,'',ru,signal)
+        return print_scene('class', ('','',[],[],''), index, card['kicker'],title,body,'',ru,
+                           signal,year,crest_shape=card.get('crest_shape'))
     else:
         readings = _counts(signal, scene, year, ru)
         peak = max(range(len(readings)), key=lambda n: readings[n][1])
@@ -298,7 +315,7 @@ def signal_scene(card, year, index, title, body, detail, ru):
         else:
             note=av.calendar_copy(signal,year,ru)[2]
             if note:body+='<p class="signal-observation">'+E(note)+'</p>'
-    elif signal['version'] == 2 and scene=='rhythm':
+    elif signal['version'] == 2 and scene=='rhythm' and not hour_marks:
         body += '<p class="signal-observation">' + E(streak_note(scene,signal,ru)) + '</p>'
     return (f'<section class="slide signals layout-{scene} theme-{index%6}" data-index="{index}" '
             f'aria-label="{E(card["kicker"])}"><div class="scene"><div class="copy">{title}{body}{detail}</div>{art}</div></section>')
@@ -307,7 +324,10 @@ def signal_scene(card, year, index, title, body, detail, ru):
 def signal_markdown(card, year, ru):
     scene, signal = card['insights'], card['_signal']
     if scene in RPG_SCENES or scene == 'class' and signal['version'] == 2:
-        return rpg_markdown(scene, signal, year, ru)
+        lines=rpg_markdown(scene, signal, year, ru)
+        if scene=='terminal' and card.get('_terminal_diff'):
+            lines+=av.terminal_edits(signal,ru,markdown=True)
+        return lines
     if scene == 'class':
         name, rarity, _, _=crest.describe(signal['badge_ids'],ru,False)
         return [name+' · '+rarity]

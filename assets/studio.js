@@ -6,6 +6,12 @@ const {shareUI,drawPreview,prepareX}=(()=>{
   const posters=[];
   const add=(id,en,local,info=share)=>posters.push({id,label:ru?local:en,info});
   const signal=share?.signal, cards=share?.collectibles;
+  // A closed, embedded model plate. Never derive art from the public nickname,
+  // private prose, badge list or locale. The same image also works without JS.
+  const plate=signal?.class_id && document.querySelector('.crest[data-role="'+
+    CSS.escape(signal.class_id)+'"] .crest-object');
+  const emblem=plate && plate.dataset.form===signal.class_id &&
+    plate.src.startsWith('data:image/webp;base64,')?plate:null;
   const {facts=[],tools=[],hour_shape:hours,year_shape:calendar,
     added,removed,streak_start:streakStart,streak_length:streakLength}=cards||{};
   const daysInYear=+year%4===0&&(+year%100!==0||+year%400===0)?366:365;
@@ -34,7 +40,7 @@ const {shareUI,drawPreview,prepareX}=(()=>{
     Number(prompts.value)-Number(sessions.value):null;
   if(sessions&&activeDays)term.push({label:'Sessions / active day',value:(Number(sessions.value)/Number(activeDays.value)).toFixed(1)});
   const echo=share?.echo;
-  if(signal?.class_id && signal?.class_name)add('class','Archetype','Архетип',{});
+  if(emblem && signal?.class_name)add('class','Archetype','Архетип',{});
   if(meme || echo)add('meme','Meme','Мем',meme?approved:{});
   if(validCalendar || activeDays)add('grid','Calendar','Календарь',{});
   if(share)add('summary','Summary','Итог',{...share,metrics:summary.slice(0,4)});
@@ -246,8 +252,7 @@ const {shareUI,drawPreview,prepareX}=(()=>{
           face===mono?mono:sans,'right',width-labelWidth-16);
       });
     }
-    // The same orbits as the private crest. Hue, glints, number of flares and ink
-    // treatment follow rarity; the curve's phase follows the published role.
+    // On paper and screen: one 3D projection, one rare-ink treatment.
     function classPoster(){
       const tier=signal.rarity, tiers={
         original:['#10233c','#a0dfff','#fffbed','#b4d1f6',1],
@@ -278,19 +283,16 @@ const {shareUI,drawPreview,prepareX}=(()=>{
         rect(-w,-91,w*2,181,sheen);c.restore();
       }
       logo(wide?176:tall?200:170,wide?86:tall?112:88,wide?88:tall?110:86,paper,hot);
-      const seed=['conductor','marathon','foundry','switchboard','workbench','metronome','translator','relay','spark'].indexOf(signal.class_id);
       c.save();c.translate(cx,cy);
-      const z=wide?1.44:tall?1.98:1.38;c.scale(z,z);
-      c.lineWidth=2.86;
-      for(let j=0;j<48;j++){
-        const a=tau*j/48,x=100*Math.cos(a),y=83*Math.sin(a),rotation=j*(11.25+seed*3.75)*Math.PI/180;
-        c.save();c.translate(x,y);c.rotate(rotation);
-        c.strokeStyle=grad(-92,-42,90,42,[hot,light,trim,hot]);
-        if(n>=3 && j%4===0){c.shadowColor=hot;c.shadowBlur=14}
-        c.beginPath();c.ellipse(0,0,91+8*Math.cos(3*a),43,0,0,tau);c.stroke();c.restore();
+      const z=wide?1.54:tall?2.05:1.35;
+      c.scale(z,z);
+      if(emblem.complete && emblem.naturalWidth){
+        c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+        c.shadowColor='#08041f45';c.shadowBlur=23*scale;c.shadowOffsetY=14*scale;
+        c.drawImage(emblem,-195,-195,390,390);c.restore();
       }
-      [[150,-125],[-140,83],[90,155],[-165,-131]].slice(0,n).forEach(([x,y],j)=>{
-        sparkle(x,y,45-j*6.8,light);sparkle(x,y,14,hot);
+      [[194,-111],[-195,74],[130,164],[-145,-149]].slice(0,n).forEach(([x,y],j)=>{
+        sparkle(x,y,36*(1-.16*j),light);
       });
       c.restore();
       const tx=wide?1148:w/2,tw=wide?760:w-96,more=facts.length>0;
@@ -311,7 +313,8 @@ const {shareUI,drawPreview,prepareX}=(()=>{
           foundry:'Delegated to the whole squad.',switchboard:'Three agents. Zero loyalty.',
           workbench:'GUI is just a rumor.',metronome:'Locked in. Every single day.',
           translator:'Two languages. One flow.',relay:'Always keep a backup copilot.',
-          spark:'Warm-up complete.'})[signal.class_id],
+          automator:'The schedule has it covered.',archivist:'A skill for every occasion.',
+          voltage:'Scroll wheel working overtime.',spark:'Warm-up complete.'})[signal.class_id],
         follow?pretty(follow)+' follow-up messages':null
       ].filter(Boolean);
       const tagH=wide?64:tall?76:62;
@@ -841,6 +844,7 @@ const {shareUI,drawPreview,prepareX}=(()=>{
     const title=posters[variant].label+' · '+format;
     preview.dataset.poster=posters[variant].id;
     preview.dataset.rarity=posters[variant].id==='class'?signal.rarity:'';
+    preview.dataset.form=posters[variant].id==='class'?signal.class_id:'';
     preview.dataset.stencil=posters[variant].id==='meme'&&memeSide==='echo'&&echo?echo:'';
     preview.dataset.side=posters[variant].id==='meme'?memeSide:'';
     if(flipBtn){
@@ -891,6 +895,7 @@ const {shareUI,drawPreview,prepareX}=(()=>{
   }
   async function blob(fmt=format,index=variant){
     await posterFonts;
+    if(posters[index].id==='class')await emblem.decode();
     if(meme&&posters[index].id==='meme'&&memeSide==='real')await meme.decode();
     const canvas=node('canvas');draw(canvas,fmt,index);
     return new Promise((ok,fail)=>canvas.toBlob(b=>b?ok(b):fail(Error('PNG')),'image/png'));
@@ -1054,6 +1059,7 @@ const {shareUI,drawPreview,prepareX}=(()=>{
     preview.addEventListener('pointercancel',()=>{start=null;skipClick=false;resetTilt()});
     preview.onclick=()=>{if(!skipClick)enlarge();skipClick=false};
     if(meme)meme.addEventListener('load',drawPreview);
+    if(emblem && !emblem.complete)emblem.addEventListener('load',drawPreview,{once:true});
   }
   return {shareUI,drawPreview,prepareX};
 })();

@@ -15,10 +15,11 @@
 #slides .slide.layout-class .copy{position:relative;z-index:1}
 #slides .slide.layout-class .body{max-width:31ch}
 #slides .slide .crest{margin:0;display:grid;justify-items:center;gap:clamp(7px,2svh,24px)}
-.crest-dial{display:block;width:min(100%,68svh);height:auto;overflow:visible}
-.crest-dial ellipse{stroke:url(#pass-ink);stroke-width:3;fill:none;stroke-opacity:.9}
+.crest-dial{display:block;position:relative;width:min(100%,68svh);aspect-ratio:520/452;overflow:visible}
+.crest-dial .crest-object{display:block;position:absolute;inset:0;margin:auto;width:75%;height:auto;max-height:none;filter:drop-shadow(0 11px 12px #08051f42)}
+.crest-dial .crest-glints{position:absolute;inset:0;width:100%;height:auto;overflow:visible;pointer-events:none}
 .crest-dial .crest-flare{fill:var(--glint)}
-.crest[data-rarity=epic] svg,.crest[data-rarity=legendary] svg{filter:drop-shadow(0 0 15px color-mix(in srgb,var(--hot) 42%,transparent))}
+.crest:is([data-rarity=epic],[data-rarity=legendary]) .crest-glints{filter:drop-shadow(0 0 13px color-mix(in srgb,var(--hot) 62%,transparent))}
 .crest-mark{display:flex;align-items:center;justify-content:center;gap:.66em;font:820 clamp(15px,min(2.2vw,3.8svh),42px)/1 Unbounded,sans-serif;letter-spacing:-.035em;color:var(--ink)}
 .crest-mark span{color:var(--hot);font-size:1.55em;letter-spacing:-.06em}
 #slides .slide.layout-badges{--bg:#0b2233;--accent:#7bfacf;--ink:#f4ffef;--ribbon:var(--field);--process:screen;--ink-strength:.32}
@@ -77,11 +78,12 @@
  #slides .slide.layout-badges .rpg-wall output{min-height:2.5em;font-size:clamp(12px,1.8svh,16px)}
 }
 @media(prefers-reduced-motion:no-preference){
- .enhanced #slides .active .crest-dial ellipse{animation:roll-crest .62s cubic-bezier(.15,.83,.3,1) calc(.01s*var(--step)) both}
+ .enhanced #slides .active .crest-object{animation:press-crest .76s cubic-bezier(.17,.85,.25,1) both}
+ .enhanced #slides .active .crest-glints{animation:rise .52s .26s both}
  .enhanced #slides .active .crest-mark{animation:rise .52s .48s both}
  .enhanced #slides .active .field-negative{animation:settle-field 1.7s cubic-bezier(.2,.8,.2,1) both}
 }
-@keyframes roll-crest{from{opacity:0;stroke-dasharray:1 670}to{opacity:1;stroke-dasharray:670 1}}
+@keyframes press-crest{from{opacity:0;transform:perspective(850px) rotateY(-27deg) rotate(-8deg) scale(.83)}to{opacity:1;transform:none}}
 @keyframes settle-field{from{scale:1.045}to{scale:1}}
 
 /* Native edges: bleed the right side into the viewport rather than leave a 1vw seam. */
@@ -115,4 +117,14 @@
 @media(max-width:350px){
  #slides .slide.collection[data-print=trophy] .copy{margin-top:11svh}
  #slides .slide.collection[data-print=trophy] li{padding-block:6px}
+}
+
+/* The still is always present, including before the first painted frame.
+   The moving canvas is decorative; it cannot intercept hold or swipe. */
+.crest-dial .crest-motion{display:none;pointer-events:none;position:absolute;inset:0;margin:auto;width:75%;height:auto;max-height:none;filter:drop-shadow(0 11px 12px #08051f42)}
+.crest .crest-dial[data-shape=ring] :is(.crest-motion,.crest-object){filter:drop-shadow(0 0 15px color-mix(in srgb,var(--hot) 40%,transparent))}
+@media screen and (prefers-reduced-motion:no-preference){
+ .enhanced #slides .active .crest-dial[data-kinetic] .crest-object{animation:none}
+ .enhanced #slides .active .crest-dial[data-live] .crest-object{visibility:hidden}
+ .enhanced #slides .active .crest-dial[data-live] .crest-motion{display:block}
 }

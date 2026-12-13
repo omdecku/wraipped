@@ -148,22 +148,22 @@ async function undertow(page,card,out,vw) {
   assert.equal(turn.length,3,'next sheet plus two ink edges');
   for(const [ms,start] of turn){assert.equal(ms,460);assert.match(start,/^polygon\(0(?:px|%)? 0%$/)}
   const pose=()=>page.evaluate(()=>{
-    const drum=document.querySelector('.active .cycle-drum');
+    const meadow=document.querySelector('.active .field-negative');
     return [document.querySelector('.active .metric-value')?.textContent,
-      getComputedStyle(drum).transform, getComputedStyle(document.querySelector('.arriving')).clipPath,
-      drum.getAnimations().find(a=>a.animationName==='rinse')?.playState];
+      getComputedStyle(meadow).scale, getComputedStyle(document.querySelector('.arriving')).clipPath,
+      meadow.getAnimations().find(a=>a.animationName==='settle-field')?.playState];
   });
   await delay(80);
   const a=await pose();
-  assert.equal(a[3],'paused','drum pauses on hold');
+  assert.equal(a[3],'paused','meadow pauses on hold');
   await delay(255);
-  assert.deepEqual(await pose(),a,'holding freezes wave, drum and counter');
+  assert.deepEqual(await pose(),a,'holding freezes wave, meadow and counter');
   await page.evaluate(()=>window.dispatchEvent(new PointerEvent('pointerup',{isPrimary:true,pointerId:991})));
   await page.waitForFunction(()=>!document.querySelector('.turning'));
   assert.equal(await index(page),1);
-  assert.equal(await page.locator('.active .cycle-drum').evaluate(e=>e.getAnimations().find(a=>a.animationName==='rinse')?.effect.getTiming().duration),1550);
+  assert.equal(await page.locator('.active .field-negative').evaluate(e=>e.getAnimations().find(a=>a.animationName==='settle-field')?.effect.getTiming().duration),1700);
   await page.waitForFunction(raw=>document.querySelector('.active .metric-value').textContent===raw,card.metric);
-  await page.waitForFunction(()=>document.querySelector('.active .cycle-drum').getAnimations().every(x=>x.playState==='finished'));
+  await page.waitForFunction(()=>document.querySelector('.active .field-negative').getAnimations().every(x=>x.playState==='finished'));
   await screenshot(page,out,vw+'-cycle');
   const reverse=await page.evaluate(()=>{
     const click=id=>document.querySelector('#'+id).click();
@@ -339,7 +339,10 @@ async function player(browser,href,out,mobile,data,boundSignal) {
           assert.equal(await plate.count(),1);
           assert.equal(await plate.getAttribute('data-rarity'),data.share.signal.rarity);
           assert.equal(await plate.getAttribute('data-role'),data.share.signal.class_id);
-          assert.equal(await plate.locator('ellipse').count(),48);
+          const model=plate.locator('.crest-object');
+          assert.equal(await model.getAttribute('data-form'),data.share.signal.class_id);
+          assert.match(await model.getAttribute('src'),/^data:image\/webp;base64,/);
+          assert.equal(await model.evaluate(async img=>{await img.decode();return img.naturalWidth}),960);
           assert.equal(await slide.locator('.rpg-medal,.rpg-matrix,progress,[data-xp]').count(),0);
           assert.doesNotMatch(await slide.innerText(),/\b(XP|LVL|LEVEL)\b/i);
         } else if (['layout-rhythm','layout-heatmap'].includes(key)) {
@@ -386,7 +389,7 @@ async function player(browser,href,out,mobile,data,boundSignal) {
             assert.ok(badges.every(([,unlocked])=>['0','1'].includes(unlocked)),'binary observed badge state');
             assert.ok(badges.some(([,unlocked])=>unlocked==='1'),'fixture earns at least one badge');
             assert.ok(badges.some(([,unlocked])=>unlocked==='0'),'fixture does not falsely earn every badge');
-            assert.ok(await slide.locator('.rpg-locked').isVisible(),'teaser for still locked badges');
+            assert.equal(await slide.locator('.rpg-locked').count(),0,'badge status lives on each button, never in a second list');
           }
         }
         // Capture authored peak state, not the range value selected by the interaction test.
@@ -464,8 +467,8 @@ async function staticAndReduced(browser,href,data) {
     assert.equal(await s.page.locator('.slide:visible').count(),data.cards.length,'all slides readable without JS');
     assert.equal(await s.page.locator('.deep-dive[open]').count(),0,'static details start collapsed');
     if(data.cards[1]?.layout==='cycle'&&data.cards[1].kind==='metric'){
-      assert.ok(await s.page.locator('.art-cycle .cycle-drum').first().isVisible(),'washer is static markup');
-      assert.equal(await s.page.locator('.art-cycle .metric-value').first().textContent(),data.cards[1].metric);
+      assert.ok(await s.page.locator('.layout-cycle .field-negative').first().isVisible(),'meadow is static markup');
+      assert.equal(await s.page.locator('.layout-cycle .metric-value').first().textContent(),data.cards[1].metric);
     }
     const summary=s.page.locator('.deep-dive summary').first();
     await summary.click();
@@ -513,7 +516,7 @@ function assertCollectible(id,labels,data,format){
   assert.doesNotMatch(normalized,/SIGNAL\s*\/\s*CLASS|MON\s*.\s*SUN|ACTIVITY DATES PRIVATE|\b(?:XP|LVL|LEVEL)\b/);
   if(id==='class'){
     assert.ok(normalized.includes(data.share.signal.rarity.toUpperCase()));
-    assert.ok(normalized.includes(data.share.signal.class_name.toUpperCase()));
+    assert.ok(normalized.includes((data.share.signal.archetype||data.share.signal.class_name).toUpperCase()));
     assert.doesNotMatch(normalized,/\b(XP|LVL|LEVEL)\b/);
     assert.ok(!('level' in c)&&!('stars' in c)&&!('modifier' in c));
     assert.equal(c.facts.length,3,'showcase deliberately selects three clear highlights');

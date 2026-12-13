@@ -312,6 +312,7 @@ function updatePause(){
  viewer.classList.toggle('holding',held);
  const frozen=held||menuOpen||document.hidden||windowAway;
  viewer.classList.toggle('frozen',frozen);holdTurn(frozen);
+ syncCrest(slides[i],frozen||detailOpen(),reducedMotion.matches);
  const name=ended?S.again:paused?(ru?'Автопоказ':'Play stories'):S.pause;
  play.setAttribute('aria-label',name);play.title=name;
  const state=String(!paused&&!ended);
@@ -502,7 +503,7 @@ for(const pane of document.querySelectorAll('.pulse-chart,.signal-visual')){
  pane.addEventListener('click',()=>{elapsed=0;pauseForReading();signalSound.cue('scrub')});
 }
 reducedMotion.addEventListener('change',()=>{
- if(!reducedMotion.matches)return;
+ if(!reducedMotion.matches){updatePause();return}
  endBurst();finishMeters?.();stopCounter?.();
  finishTurn();
  paused=true;updatePause();

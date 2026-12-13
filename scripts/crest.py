@@ -4,7 +4,8 @@ Neither legacy class axes nor rank fields enter the artwork. The historic collec
 still verifies its own schema; projection never changes or re-seals that snapshot.
 """
 from html import escape as E
-from math import cos, sin, pi
+from base64 import b64encode
+from pathlib import Path
 
 # Key, simultaneous requirements, EN/RU name and the private legend.
 ROLES = (
@@ -40,6 +41,19 @@ ROLES = (
      ('Model Hopper','Прыгун по агентам'),
      ('When one agent stalls, the task is already running in another.',
       'Один агент затупил — через минуту задача уже едет во втором.')),
+    # Extend only the old catch-all; existing specific matches keep priority.
+    ('automator', ('automator',),
+     ('Clockwork Operator','Диспетчер по расписанию'),
+     ('Three scheduled routines on one agent. Someone remembered the recurring jobs.',
+      'У одного агента нашлись как минимум три расписания. Кажется, кто-то всё-таки научился делегировать рутину.')),
+    ('archivist', ('skill-collector',),
+     ('Skill Curator','Коллекционер скиллов'),
+     ('Ten different skills on one agent. Picking the right one is a skill, too.',
+      'У одного агента в ходу уже десять разных скиллов. Выбрать нужный — отдельный скилл.')),
+    ('voltage', ('line-machine',),
+     ('Diff Dynamo','Молния в диффах'),
+     ('Ten thousand added lines in the edit log. That scroll bar had a year.',
+      'В правках набралось десять тысяч добавленных строк. У колёсика мыши был тяжёлый год.')),
     ('spark', (), ('Fresh Respawn','Только разогрелся'),
      ('The warm-up is done. Now the real run starts.', 'Первые сессии уже зашли — дальше будет только громче.')),
 )
@@ -112,24 +126,74 @@ def apply_copy(card, codes, ru, native=True):
     card.pop('detail',None)
 
 
-def crest_art(codes, ru, native=True):
-    key,names,_,tier=portrait(codes,native)
-    ring=next(i for i,v in enumerate(TIERS) if tier==v)
-    seed=next(i for i,r in enumerate(ROLES) if r[0]==key)
-    shapes=[]
-    # Interleaved nested loops, a separate phase per role. One ink pass per orbit.
-    for j in range(48):
-        t=j*pi/24
-        x=260+100*cos(t); y=230+83*sin(t)
-        shapes.append(f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="{91+8*cos(3*t):.1f}" ry="43" transform="rotate({(j*(11.25+seed*3.75))%360:.2f} {x:.1f} {y:.1f})" style="--step:{j}"/>')
-    for j in range(1+ring):
-        x,y=((410,105),(120,313),(350,385),(95,99))[j]
-        shapes.append(f'<path class="crest-flare" transform="translate({x} {y}) scale({1-.16*j:.2f})" d="M0 -46Q0 0 46 0Q0 0 0 46Q0 0 -46 0Q0 0 0 -46"/>')
+# Legacy defaults ONLY. A new author selects an approved crest_shape after
+# deciding on a personal archetype; any earned role may use any approved form.
+SHAPES = {
+    'conductor': 'swarm',       # routing several agents on autopilot
+    'marathon': 'nautilus',     # accreting a run, late into the night
+    'foundry': 'swarm',         # coordinated delegation to subagents
+    'switchboard': 'ligature',  # several workflows interleaved
+    'workbench': 'keycap',      # shell / tools
+    'metronome': 'ring',        # returning day after day
+    'translator': 'helix',      # two alphabets
+    'relay': 'shuttle',         # handoff between agents
+    'automator': 'iris',        # repeating scheduled cycle
+    'archivist': 'folio',       # turning through a collection of skills
+    'voltage': 'bolt',          # sustained line production
+    'spark': 'cursor',          # first click, a new start
+}
+# The four existing metal masters keep their historical asset filenames.
+METAL = {'keycap':'workbench', 'cursor':'conductor', 'helix':'translator', 'bolt':'voltage'}
+KINETIC = frozenset({'nautilus','swarm','ring','ligature','shuttle','iris','folio'})
+APPROVED_SHAPES = KINETIC.union(METAL)
+
+
+def resolve_shape(key, choice=None):
+    """No paths, text matching, or public data. Missing/invalid choices retain legacy art."""
+    if type(key) is not str or key not in NAMES:
+        raise ValueError('Unbound SIGNAL role')
+    return choice if type(choice) is str and choice in APPROVED_SHAPES else SHAPES[key]
+
+
+def _plate(key, ink, *, shape=None):
+    """Only trusted, transparent 960 px depth prints, no story-provided paths."""
+    if key not in NAMES or ink not in {tier[0] for tier in TIERS}:
+        raise ValueError('Unbound SIGNAL plate')
+    shape=resolve_shape(key,shape)
+    stem=METAL.get(shape,shape)
+    path = Path(__file__).resolve().parents[1] / 'assets' / 'crests' / f'{stem}-{ink}.webp'
+    raw = path.read_bytes()
+    if (raw[:4] != b'RIFF' or raw[8:16] != b'WEBPVP8X'
+            or int.from_bytes(raw[4:8], 'little') != len(raw)-8
+            or not raw[20] & 16
+            or any(int.from_bytes(raw[i:i+3], 'little') != 959 for i in (24,27))):
+        raise ValueError('Invalid SIGNAL plate: ' + path.name)
+    return 'data:image/webp;base64,' + b64encode(raw).decode('ascii')
+
+
+def crest_art(codes, ru, native=True, *, shape=None):
+    key,_,_,tier=portrait(codes,native)
+    return _bound_crest(key,tier[0],ru,shape=shape)
+
+
+def _bound_crest(key,ink,ru,*,shape=None):
+    """Draw an already-verified role/ink pair without reclassifying the subject."""
+    shape=resolve_shape(key,shape)
+    uri=_plate(key,ink,shape=shape)
+    tier=next(t for t in TIERS if t[0]==ink)
+    animated=shape in KINETIC
+    live=' data-kinetic' if animated else ''
+    motion=(f'<canvas class="crest-motion" data-motion="{shape}" width="960" height="960"></canvas>'
+            if animated else '')
+    count=1+TIERS.index(tier)
+    # This one physical print is also the source of every Studio canvas.
+    # Flares sit outside the object so the geometry never encodes rank.
+    flares=[]
+    for j,(x,y) in enumerate(((454,115),(65,300),(390,390),(115,77))[:count]):
+        flares.append(f'<path class="crest-flare" transform="translate({x} {y}) scale({1-.16*j:.2f})" d="M0 -36Q0 0 36 0Q0 0 0 36Q0 0 -36 0Q0 0 0 -36"/>')
     label=tier[2 if ru else 1]
-    return (f'<figure class="signal-visual crest" data-role="{key}" data-rarity="{tier[0]}">'
-            '<svg class="crest-dial" viewBox="0 0 520 452" aria-hidden="true">'
-            '<defs><linearGradient id="pass-ink" x1="0%" y1="0%" x2="95%" y2="100%">'
-            '<stop stop-color="var(--hot)"/><stop offset=".37" stop-color="var(--glint)"/>'
-            '<stop offset=".68" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--hot)"/>'
-            '</linearGradient></defs>'+''.join(shapes)+'</svg>'
-            f'<figcaption class="crest-mark"><span aria-hidden="true">{"✦"*(1+ring)}</span>{E(label)}</figcaption></figure>')
+    return (f'<figure class="signal-visual crest" data-role="{key}" data-rarity="{ink}">'
+            f'<span class="crest-dial" aria-hidden="true" data-shape="{shape}"{live}>'
+            f'<img class="crest-object" data-form="{key}" alt="" width="960" height="960" src="{uri}">{motion}'
+            '<svg class="crest-glints" viewBox="0 0 520 452">'+''.join(flares)+'</svg></span>'
+            f'<figcaption class="crest-mark"><span aria-hidden="true">{"✦"*count}</span>{E(label)}</figcaption></figure>')

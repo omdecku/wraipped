@@ -8,7 +8,6 @@ from edition_art import woff, plate_markup, bind_prints
 from stats_snapshot import verified_stats
 from rhythm import bind_comparison, comparison_scene, comparison_markdown, check_pacing, color_direction
 from signal_views import SCENES, bind_signal, signal_scene, signal_markdown
-from atlas_views import skill_recap_markup, skill_recap_markdown
 
 E=html.escape
 
@@ -61,6 +60,8 @@ def details_markup(c):
     if not d: return ''
     mode=d.get('mode','receipt')
     sections=''.join(f'<section class="detail-part" style="--step:{j}"><h2>{E(x["title"])}</h2><p>{E(x["text"])}</p></section>' for j,x in enumerate(d['sections']))
+    if c.get('layout')=='cycle' and c.get('metric_id')=='sessions':
+        return ''
     if c.get('layout')=='cycle' and mode!='reveal':
         return f'<aside class="inline-detail"><p class="inline-detail-head">{E(d["label"])}</p><div class="detail-content">{sections}</div></aside>'
     return f'<details class="deep-dive dive-{mode}"><summary><span class="dive-icon" aria-hidden="true">{"?" if mode=="reveal" else "↳" if mode=="receipt" else "!"}</span><span>{E(d["label"])}</span><span class="dive-plus" aria-hidden="true">+</span></summary><div class="detail-content">{sections}</div></details>'
@@ -118,7 +119,10 @@ def activity_presentation(start, end, months, total, active, sessions, ru, sampl
     metrics = [(num(sessions), 'сессий' if ru else 'sessions'),
                (num(active), 'активных дней' if ru else 'active days'),
                (decimal(total,active), 'сообщений за активный день' if ru else 'messages per active day')]
-    return dict(total=num(total), metrics=metrics, values=values,
+    names=('Январь Февраль Март Апрель Май Июнь Июль Август Сентябрь Октябрь Ноябрь Декабрь' if ru else
+           'January February March April May June July August September October November December').split()
+    peak_label=names[labels.index(top[0])]
+    return dict(total=num(total), metrics=metrics, values=values, peak_label=peak_label,
                 range=f'{stamp(start)} – {stamp(end)} {year}',
                 share=f'{top[0].capitalize()} · {decimal(top[1]*100,total)}% '+('всех сообщений' if ru else 'of all messages'),
                 modes=['За месяц','В день'] if ru else ['Monthly','Per day'],
@@ -126,11 +130,22 @@ def activity_presentation(start, end, months, total, active, sessions, ru, sampl
                 demo=('Демо · Синтетические данные' if ru else 'Demo · Synthetic data') if sample else '')
 
 
-def activity_scene(card, title, body):
+def peak_markup(a,ru):
+    """One volume peak and its own rate, not the independent peak of daily rates."""
+    name,n,rate,_,_=max(a['values'],key=lambda x:x[3])
+    month=a.get('peak_label',name.capitalize())
+    label=('Пик' if ru else 'Peak')+' · '+month
+    denominator='в среднем за календарный день' if ru else 'on average per calendar day'
+    return (f'<dl class="pulse-peak"><dt>{E(label)}</dt>'
+            f'<dd><strong>{E(n)}</strong></dd>'
+            f'<dd><b>{E(rate)}</b> <span>{denominator}</span></dd></dl>')
+
+
+def activity_scene(card, title, body, ru=False):
     a=card['_activity']
     hero=f'<div class="pulse-total" style="--digits:{len(a["total"])}">{a["total"]}</div>'
     facts=''.join(f'<div style="--j:{j}"><dt>{label}</dt><dd>{v}</dd></div>' for j,(v,label) in enumerate(a['metrics']))
-    left=f'<div class="copy">{hero}{title}{body}<dl class="pulse-facts">{facts}</dl></div>'
+    left=f'<div class="copy">{title}{hero}{peak_markup(a,ru)}<dl class="pulse-facts">{facts}</dl></div>'
     controls=''.join(f'<button type="button" aria-pressed="{str(j==0).lower()}">{name}</button>' for j,name in enumerate(a['modes']))
     chart=[]
     for j,(name,n,avg,h,r) in enumerate(a['values']):
@@ -145,6 +160,16 @@ def activity_scene(card, title, body):
     return left+right
 
 
+# A closed vocabulary of five route marks, in chronological order only.
+ERA_STATIONS=(
+    ('burst','M12 0C13.3 7 17 10.7 24 12C17 13.3 13.3 17 12 24C10.7 17 7 13.3 0 12C7 10.7 10.7 7 12 0Z'),
+    ('diamond','M12 0 24 12 12 24 0 12Z'),
+    ('orbit','M12 1a11 11 0 1 0 0 22 11 11 0 1 0 0-22M12 7a5 5 0 1 0 0 10 5 5 0 1 0 0-10'),
+    ('cross','M8 1H16V8H23V16H16V23H8V16H1V8H8Z'),
+    ('pulse','M1 9H6V15H1ZM9 2H15V22H9ZM18 6H23V18H18Z'),
+)
+
+
 def ranking(items, layout):
     if layout=='quiz':
         rows=''.join(f'<li><span>{E(str(it["label"]))}</span><strong>{E(str(it["value"]))}</strong></li>'
@@ -157,10 +182,12 @@ def ranking(items, layout):
             return f'<dl class="project-calendar">{rows}</dl>'
         rows=[]
         for j,it in enumerate(items,1):
-            rows.append(f'<li style="--era-col:{j}"><div class="era-heading">'
+            station,path=ERA_STATIONS[(j-1)%len(ERA_STATIONS)]
+            rows.append(f'<li style="--era-col:{j}" data-station="{station}"><div class="era-heading">'
                         f'<span class="era-period">{E(it["period"])}</span>'
                         f'<strong class="era-project">{E(it["label"])}</strong></div>'
-                        f'<span class="era-marker" aria-hidden="true"></span>'
+                        '<span class="era-marker" aria-hidden="true">'
+                        f'<svg viewBox="0 0 24 24" focusable="false"><path fill-rule="evenodd" d="{path}"/></svg></span>'
                         f'<p class="era-description">{E(it["value"])}</p></li>')
         return f'<ol class="era-track" style="--era-count:{len(rows)}">'+''.join(rows)+'</ol>'
     rows=[]
@@ -194,7 +221,7 @@ def ranking(items, layout):
 def artwork(kind, layout, card):
     if card.get('meme'):
         return ''
-    if card.get('_meadow') and kind in ('text','quote'):
+    if kind=='metric' and layout=='cycle' and card.get('metric_id')=='sessions':
         return 'meadow'
     if kind=='metric':
         if layout=='cycle': return 'cycle'
@@ -212,6 +239,10 @@ def artwork(kind, layout, card):
 
 def story_body(card):
     body=card.get('body')
+    if card.get('kind')=='text' and card.get('layout')=='obsessions':
+        rows=''.join(f'<div><dt>{E(it["label"])}</dt><dd>{E(it["value"])}</dd></div>' for it in card['items'])
+        lead=f'<p class="obsession-lead">{E(body)}</p>' if body else ''
+        return lead+f'<dl class="obsession-notes">{rows}</dl>'
     if not body:
         return ''
     if card.get('metric_id') in {'one_word_prompts','most_repeated_short_prompt_count'}:
@@ -222,20 +253,31 @@ def story_body(card):
     return f'<p class="body reveal">{E(body)}</p>'
 
 
-def slide(c,i,year,n,share=None,meme_dir=None,online=False,monitor=False,ru=False):
+def slide(c,i,year,n,share=None,meme_dir=None,online=False,monitor=False,ru=False,*,press_total=None):
     k=c['kind']; layout=c.get('layout',''); layout=layout if layout in {'timeline','eras','duel','awards','persona','meme','poster','forecast','tracks','obsessions','achievement','quiz','cycle'} else ''; theme=i%6
+    if c.get('layout')=='phrases':
+        from press import phrase_scene
+        return phrase_scene(c,i,ru)
     afterglow=c.get('visual')=='afterglow'
     rubric=f'<p class="story-rubric">{E(c["rubric"])}</p>' if c.get('rubric') else ''
-    headline=f'<h1 class="headline reveal">{E(c["title"])}</h1>'
+    label=E(c['title'])
+    if c.get('insights')=='heatmap' and '_signal' in c:
+        from atlas_views import calendar_heading
+        label=calendar_heading(c['title'],c['_signal'],year,ru)
+    headline=f'<h1 class="headline reveal">{label}</h1>'
     title=(f'<h1 class="share-page-title">{E(c["title"])}</h1>' if k=='share' else
            f'<div class="story-heading">{rubric}{headline}</div>' if rubric else headline)
-    body=story_body(c)
+    caption=''
+    if press_total is not None:
+        from atlas_views import measured_caption
+        caption=measured_caption(c,press_total,ru)
+    body=caption or story_body(c)
     if '_comparison' in c:
         return comparison_scene(c['_comparison'],i,c['kicker'],title,body,details_markup(c),ru)
     if '_signal' in c:
-        return signal_scene(c,year,i,title,body,details_markup(c),ru)
+        return signal_scene(c,year,i,title,body,details_markup(c),ru,hour_marks=bool(caption) and c['insights']=='rhythm')
     if '_activity' in c:
-        scene=activity_scene(c,title,body)
+        scene=activity_scene(c,title,body,ru)
         return f'<section class="slide rank layout-activity theme-{theme}" data-index="{i}" aria-label="{E(c["kicker"])}"><div class="scene">{scene}</div></section>'
     if k=='rank' and layout in {'awards','obsessions'} and not c.get('meme'):
         entries=c.get('items',[])
@@ -286,7 +328,7 @@ def slide(c,i,year,n,share=None,meme_dir=None,online=False,monitor=False,ru=Fals
         layout={'streak_days':'streak','quick_source_switches':'switches','one_word_prompts':'word'}.get(c.get('metric_id'),'number')
     if picture:
         plate=plate_markup(picture)
-        if k=='metric' and picture=='cycle':
+        if k=='metric' and picture in ('cycle','meadow'):
             hero=f'<div class="cycle-reading"><div class="metric-value" style="--digits:{len(metric)}">{E(metric)}</div></div>'
             title=title.replace(headline,hero+headline)
             art=plate
@@ -299,10 +341,7 @@ def slide(c,i,year,n,share=None,meme_dir=None,online=False,monitor=False,ru=Fals
     density=' long' if len(c['title'])>66 else ''
     if c.get('meme') and layout!='meme':
         density+=' inline-meme'
-    recap=skill_recap_markup(c.get('_skill_recap'))
-    if recap:
-        density+=' has-skill-recap'
-    copy=f'<div class="copy">{title}{controls}{body}{recap}{details_markup(c)}</div>'
+    copy=f'<div class="copy">{title}{controls}{body}{details_markup(c)}</div>'
     if picture and k=='rank':
         copy=f'<div class="editorial">{plate}{copy}</div>'
     visual=f'<div class="visual">{art}</div>' if art else ''
@@ -368,8 +407,6 @@ def markdown_story(data):
             ref=meme_entry(meme)
             lines.append(f"[{plain(ref['name'])}]({ref['url']})" if ref['url'] else plain(ref['name']))
             lines.append('\n'.join('> '+plain(t) for t in meme['captions']))
-        if card.get('_skill_recap'):
-            lines += skill_recap_markdown(card['_skill_recap'])
         for section in card.get('detail',{}).get('sections',[]):
             lines.extend(['### '+plain(section['title']), plain(section['text'])])
         if card.get('tag'):
@@ -460,6 +497,9 @@ def package_html(template, replacements):
     for module in ('player','signal','studio'):
         for ext in ('css','js'):
             replacements[f'__{module.upper()}_{ext.upper()}__'] = (assets/f'{module}.{ext}').read_text(encoding='utf-8')
+    # Shared player module: contains only the seven selected wire constructions.
+    # No application model, WebGL layer or network assets are required.
+    replacements['__PLAYER_JS__']=(assets/'crest-motion.js').read_text(encoding='utf-8')+'\n'+replacements['__PLAYER_JS__']
     for family in ('unbounded','golostext'):
         font=woff((assets/f'{family}.ttf').read_bytes())
         replacements[f'__{family.upper()}__']='data:font/woff;base64,'+base64.b64encode(font).decode('ascii')
@@ -487,6 +527,13 @@ def main():
     if a.serve and (a.online_memes or a.output.suffix.lower() != '.html'):
         p.error('--serve requires self-contained offline .html output')
     d=json.loads(a.story.read_text(encoding='utf-8'));year=d['year'];cards=d['cards']
+    if any(c.get('layout')=='phrases' for c in cards):
+        raise ValueError('Use reviewed phrase_picks, never literal phrase counts')
+    if d.get('composition')=='rhythm':
+        # Retire the old chapter, not the underlying evidence or other narrative cards.
+        cards[:]=[c for c in cards if c.get('layout')!='obsessions' and
+                  str(c.get('rubric') or c.get('kicker','')).split(' · ')[0].strip().casefold()
+                  not in ('главные одержимости','your obsessions','main obsessions')]
     if not isinstance(year,int) or not 1900<=year<=2100 or not 1<=len(cards)<=24: raise ValueError('Invalid year or cards')
     if not isinstance(d.get('coverage'),str) or not d['coverage'].strip():raise ValueError('Missing coverage')
     for c in cards:
@@ -503,6 +550,20 @@ def main():
             raise ValueError('Cycle requires narrative text or a collector-bound metric, not a meme or alternate visual')
         if 'visual' in c and (c['visual']!='afterglow' or c['kind']!='metric' or not c.get('metric_id') or c.get('meme')):
             raise ValueError('Afterglow requires a collector-bound metric')
+        named=str(c.get('rubric') or c.get('kicker','')).split(' · ')[0].strip().casefold()
+        if named in ('главные одержимости','your obsessions','main obsessions') and c.get('layout')!='obsessions':
+            raise ValueError('Use layout:obsessions with short visible examples, not a disclosure')
+        if c.get('layout')=='obsessions':
+            if c.get('detail'):
+                raise ValueError('Obsessions must be readable without expanding details')
+            if c['kind']=='text':
+                entries=c.get('items')
+                if (c.get('meme') or c.get('insights') or not isinstance(entries,list) or not 2<=len(entries)<=3
+                    or len(c['title'])>48 or len(c.get('body',''))>105
+                    or any(not isinstance(it,dict) or set(it)!={'label','value'}
+                           or any(not isinstance(it[k],str) or not it[k].strip() or len(it[k])>limit or '\n' in it[k]
+                                  for k,limit in [('label',26),('value',95)]) for it in entries)):
+                    raise ValueError('Use one short lead and two or three supported obsession examples')
         if c.get('detail'):
             q=c['detail']
             if q.get('mode') not in {'receipt','reveal','verdict'} or not isinstance(q.get('label'),str) or not 1<=len(q['label'])<=70 or not isinstance(q.get('sections'),list) or not 1<=len(q['sections'])<=5: raise ValueError('Invalid detail')
@@ -618,16 +679,14 @@ def main():
             c.pop('items',None)  # Only measured series appear in the deck, never an editorial approximation.
     bind_comparison(cards, measured)
     bind_signal(d, measured)
+    from press import bind_phrases
+    bind_phrases(d,measured,a.stats)
     if len(cards)>20 and not (measured and measured.get('synthetic_demo') is True):
         raise ValueError('At most 20 chapters per personal issue (including cover and Share Studio)')
     if d.get('composition')=='rhythm':
         check_pacing(cards, measured)
         from press import polish
         polish(cards,d.get('language')=='ru',year)
-        # One original cover photograph as a full narrative scene, not a cutout.
-        meadow=next((c for k in ('quote','text') for c in reversed(cards)
-                     if c['kind']==k and not c.get('meme') and c.get('layout') not in ('cycle','poster')),None)
-        if meadow:meadow['_meadow']=True
         if measured and not measured.get('synthetic_demo'):
             from stats_snapshot import FIELD
             d['coverage']+='\n\nCollector snapshot · '+measured[FIELD]
@@ -646,7 +705,9 @@ def main():
     eligible=[j for j,c in enumerate(cards) if c['kind']=='metric' and 0<len(str(c.get('metric','')))<=9 and str(c['metric'])!='0']
     eligible=[j for j in eligible if cards[j].get('visual')!='afterglow' and cards[j].get('layout')!='cycle']
     monitor=next((j for j in eligible if cards[j].get('metric_id','').endswith('_tool_calls')),eligible[0] if eligible else None)
-    replacements={'__LANG__':lang,'__YEAR__':str(year),'__COVERAGE__':E(d['coverage']),'__SOURCE_LABEL__':E(d.get('ui',{}).get('sources','Источники и ограничения' if lang=='ru' else 'Sources and limitations')),'__SLIDES__':'\n'.join(color_direction(slide(c,i,year,len(cards),share,a.memes_dir,a.online_memes,i==monitor,lang=='ru')) for i,c in enumerate(cards)),'__WRAPPED_DATA__':payload}
+    # Pass a bound aggregate to the full-edition HTML only, never into public share or JSON.
+    press_total=(measured or {}).get('user_turns') if d.get('composition')=='rhythm' else None
+    replacements={'__LANG__':lang,'__YEAR__':str(year),'__COVERAGE__':E(d['coverage']),'__SOURCE_LABEL__':E(d.get('ui',{}).get('sources','Источники и ограничения' if lang=='ru' else 'Sources and limitations')),'__SLIDES__':'\n'.join(color_direction(slide(c,i,year,len(cards),share,a.memes_dir,a.online_memes,i==monitor,lang=='ru',press_total=press_total)) for i,c in enumerate(cards)),'__WRAPPED_DATA__':payload}
     if a.min_internet_memes:
         visible = verified_meme_count(replacements['__SLIDES__'], a.memes_dir, CATALOG)
         if visible < a.min_internet_memes:

@@ -55,7 +55,7 @@
     "observed_models_by_source": {},
     "working_directories_by_source": {},
     "issues": {},
-    "scope": "Observed native records, foreground Claude/Codex only; Antigravity explicit model step counters/tool-call arrays (can include subagents); no cross-provider token total. Codex excludes initial snapshots and year-crossing intervals. Missing is not zero."
+    "scope": "Observed native records, foreground Claude/Codex only; subagent tokens/edits/searches tracked separately in subagents_by_source when present; Antigravity explicit model step counters/tool-call arrays (can include subagents); no cross-provider token total. Codex excludes initial snapshots and year-crossing intervals. Missing is not zero."
   },
   "observed_source_ranges": {
     "claude": {
@@ -77,8 +77,12 @@
     "Codex matches identical event and response messages once within 5 seconds and 24 lines. Delayed or edited mirrors may duplicate.",
     "Antigravity native explicit transcript records or normalized export; SQLite-only sessions not parsed.",
     "Partial native token metrics in coding_metrics; not billing or quota.",
+    "Codex projected SQLite history and item_completed records are joined with JSONL; matching storage mirrors count once.",
+    "Supplementary indexes, prompt histories, caches and lifetime counters have separate denominators and never backfill canonical prompt totals.",
     "Redaction is best effort.",
     "dominant_language is heuristic and intended primarily for Russian/English/mixed routing."
   ],
+  "supplementary_coverage": [],
+  "phrase_digest_v1": "71484313c257fb8a13ac9cf7d1a5a12f9c1cf5389e3e5ad2813714d365cc7cbc",
   "synthetic_demo": true
 }

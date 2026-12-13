@@ -138,17 +138,17 @@ def check_pacing(cards, stats):
             raise ValueError('Keep source changes as artifacts or attached to the terminal')
         if seen.count('artifacts')>1:
             raise ValueError('One source-code page per cut')
-        skills=seen.count('toolkit')+sum(c.get('skill_recap') is True for c in cards)
+        skills=seen.count('toolkit')
         if skills!=int(available('toolkit',source)):
-            raise ValueError('Show confirmed activations once, as toolkit or skill_recap')
+            raise ValueError('Show verified skills once in a standalone toolkit ranking')
     if signal and signal.get('version')==2 and 'class' in seen:
         if seen.count('class') != 1 or seen.count('badges') != 1 or seen.index('class') < seen.index('badges'):
             raise ValueError('Put one standalone badge gallery before the class reveal')
     run = 0
     for card in cards:
         # A question and answer are one reveal, not two consecutive data pages.
-        # A collection and a character reveal are interludes, not count cards.
-        measured = (card.get('insights') not in (None,'badges','class')) or card.get('metric_id')
+        # Skill and badge collections are name-led interludes, not giant count scenes.
+        measured = (card.get('insights') not in (None,'badges','class','toolkit')) or card.get('metric_id')
         run = run + 1 if measured else 0
         if run > 2:
             raise ValueError('Break up consecutive measurements with a scene, choice or reaction')

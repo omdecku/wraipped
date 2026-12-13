@@ -18,7 +18,7 @@ TOOL_GROUPS = {
     'Edit': ('Edit', 'MultiEdit', 'apply_patch', 'edit_file', 'replace_file_content', 'multi_replace_file_content'),
     'Write': ('Write', 'write_to_file', 'write_file'),
     'Search': ('Grep', 'Glob', 'grep_search', 'ripgrep', 'find_by_name', 'list_dir', 'WebSearch', 'search_web'),
-    'Browser': ('Browser', 'browser_subagent', 'browser_open', 'browse', 'read_url_content'),
+    'Browser': ('Browser', 'browser_subagent', 'browser_open', 'browse', 'read_url_content', 'webview_browser'),
     'Skill': ('Skill', 'invoke_skill', 'use_skill'),
     'Subagent': ('Agent', 'Task', 'spawn_agent', 'invoke_subagent'),
 }
@@ -34,8 +34,10 @@ MODELS = frozenset('''
     gpt-5 gpt-5-mini gpt-5-nano gpt-5-codex gpt-5.1 gpt-5.1-codex gpt-5.1-codex-max
     gpt-5.1-codex-mini gpt-5.2 gpt-5.2-codex gpt-5.3-codex gpt-5.4 gpt-5.4-mini
     gpt-6.1 gpt-6.2-sol gpt-6-sol gpt-6-luna gpt-6.3-astra
+    gpt-6.2 gpt-6.2-astra gpt-6.1-terra
     gemini-2.5-pro gemini-2.5-flash gemini-3-pro gemini-3-pro-preview
     gemini-3-flash gemini-3-flash-preview gemini-3.1-pro-preview gemini-3.1-flash-lite-preview
+    gemini-4-neon-medium gemini-4-hydrogen-tiered-high
 '''.split())
 EFFORTS = frozenset(('minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'))
 SURFACE_ALIASES = {
@@ -120,8 +122,25 @@ def _count(value):
     return value if type(value) is int and 0 <= value <= 10_000_000 else None
 
 
+_MODEL_ID = re.compile(
+    r'(?:claude|gpt|o[134]|codex|gemini|deepseek|qwen|llama|mistral|kimi|glm|minimax)[a-z0-9._-]{1,56}\Z'
+)
+_MODEL_SECRET = re.compile(r'(?:^|[_.-])(?:sk|ghp|gho|ghu|ghs|ghr|secret|token|password|apikey|api-key)(?:[_.-]|$)')
+
+
+def valid_model_id(value):
+    """Allow known models and sanitized vendor-prefixed IDs; reject paths, secrets and <synthetic>."""
+    if not isinstance(value, str) or not value or len(value) > 64 or value == '<synthetic>':
+        return False
+    if value in MODELS:
+        return True
+    if any(ch in value for ch in '/\\: \t\r\n'):
+        return False
+    return _MODEL_ID.fullmatch(value) is not None and _MODEL_SECRET.search(value) is None
+
+
 def _model(value):
-    return _choice(value, MODELS)
+    return value if valid_model_id(value) else None
 
 
 def _command_segments(line):
@@ -320,7 +339,7 @@ def _images(value):
 def category(name):
     if not isinstance(name, str):
         return 'Other'
-    return TOOL_LABEL.get(name, 'MCP' if name.startswith('mcp__') else 'Other')
+    return TOOL_LABEL.get(name, 'MCP' if name.startswith(('mcp__', 'mcp_')) else 'Other')
 
 
 class _Trace:
@@ -340,6 +359,7 @@ class _Trace:
         self.models = {}
         self.surfaces = set()
         self.images = {}
+        self.children = set()
 
     def call(self, key, stamp, tool, source):
         if key is None:
@@ -546,7 +566,11 @@ class SignalNative:
                 if (n := _images(p.get('content'))):
                     trace.images[stamp] = max(n, trace.images.get(stamp, 0))
         elif kind == 'event_msg':
-            if ptype == 'turn_aborted':
+            if ptype == 'projected_child':
+                child = _identity(p.get('child_id'))
+                if child is not None:
+                    trace.children.add(child)
+            elif ptype == 'turn_aborted':
                 trace.stops[_identity(p.get('turn_id')) or stamp] = stamp
             elif ptype in ('agent_message', 'exec_command_end', 'task_complete'):
                 trace.ticks.add(stamp)
@@ -650,7 +674,7 @@ class SignalNative:
                         c[name] += value
             # A copied child rollout and the corresponding parent spawn call may describe
             # the same launch. Count the conservative lower bound, never their sum.
-            c['subagents'] += max(launches, len(self.children.get(sid, ())) if src == 'codex' else 0)
+            c['subagents'] += max(launches, len(set(self.children.get(sid, ())) | trace.children) if src == 'codex' else 0)
             max_calls, work, longest = _timing(stamps, calls_at, ticks, trace.stops.values())
             c['autopilot'] = max(c['autopilot'], max_calls)
             c['work_ms'] += work

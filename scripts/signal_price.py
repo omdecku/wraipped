@@ -92,15 +92,16 @@ def _observation(message, use, row):
 class SignalPrice:
     """Track only pricing scalars and opaque IDs, not payloads or assistant content."""
 
-    def __init__(self, year):
+    def __init__(self, year, *, allow_sidechain=False):
         self.year = year
+        self.allow_sidechain = allow_sidechain
         self._by_session = defaultdict(dict)
 
     def feed(self, src, sid, stamp, row, _payload=None):
+        skip_flags = ('isMeta', 'isCompactSummary') if self.allow_sidechain else ('isMeta', 'isSidechain', 'isCompactSummary')
         if (src != 'claude' or not stamp or stamp.tzinfo is None or
                 stamp.astimezone(timezone.utc).year != self.year or
-                row.get('type') != 'assistant' or any(row.get(k) for k in (
-                    'isMeta', 'isSidechain', 'isCompactSummary'))):
+                row.get('type') != 'assistant' or any(row.get(k) for k in skip_flags)):
             return
         message = row.get('message')
         if not isinstance(message, dict) or message.get('role', 'assistant') != 'assistant':

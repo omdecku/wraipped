@@ -11,6 +11,12 @@ Open Font License 1.1 texts. Keep those texts with copies of the fonts.
 
 ## Artwork and references
 
+The SIGNAL crests and motion geometry are original project artwork. Their
+pre-rendered WebP frames are included for static and reduced-motion viewing
+and for deterministic PNG export. The player runs without developer
+dependencies; the optional art-build tools require Playwright and/or sharp.
+
+
 The illustration sheets and terminal landscape were made for this player. The
 SIGNAL fields have an [optional procedural generator](scripts/generate_signal_art.py).
 The runtime has no third-party image, font or analytics requests by default.

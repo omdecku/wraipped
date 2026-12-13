@@ -10,6 +10,11 @@ CONTAINERS = {'profiles', 'accounts', 'homes', 'configs'}
 AGENTS = re.compile(r'(?:^|[. _-])(claude|codex|antigravity|gemini)(?=$|[. _-]|[0-9])', re.I)
 
 
+def native_layout(src, root, issues):
+    return any(directory(root / part, issues) for part in LAYOUTS[src]) or (
+        src == 'codex' and stat.S_ISREG(entry_type(root/'thread_history_1.sqlite', issues) or 0))
+
+
 def entry_type(path, issues):
     try:
         info = path.lstat()
@@ -43,6 +48,13 @@ def agent(name):
         return 'antigravity' if name == 'gemini' else name
 
 
+def claude_desktop_homes(home, env):
+    roots = [home/'AppData'/'Roaming'/'Claude', home/'Library'/'Application Support'/'Claude']
+    if env.get('APPDATA'):
+        roots.append(absolute(Path(env['APPDATA']))/'Claude')
+    return list(dict.fromkeys(roots))
+
+
 def discover(home, env, issues, excluded, searched):
     """Check vendor folders, their siblings and named profile containers."""
     seen = set()
@@ -56,7 +68,7 @@ def discover(home, env, issues, excluded, searched):
         seen.add((src, root))
         if not directory(root, issues):
             return
-        native = any(directory(root / part, issues) for part in LAYOUTS[src])
+        native = native_layout(src, root, issues)
         if native:
             yield src, root
         # Flat names are valid under a manager, but a live app home also
@@ -73,7 +85,7 @@ def discover(home, env, issues, excluded, searched):
                 yield from visit(src, child, depth+1)
             elif not native or name in ('work', 'personal', 'default', 'private'):
                 if directory(child, issues):
-                    if any(directory(child / part, issues) for part in LAYOUTS[src]):
+                    if native_layout(src, child, issues):
                         yield from visit(src, child, depth+1)
                     else:
                         yield from visit(src, child / ('.' + src), depth+1)
@@ -90,10 +102,11 @@ def discover(home, env, issues, excluded, searched):
             or directory(path/'todos', issues) or directory(path/'file-history', issues)
         ):
             return 'claude'
-        if (directory(path/'sessions', issues) or directory(path/'archived_sessions', issues)) and (
+        if native_layout('codex', path, issues) and (
             stat.S_ISREG(entry_type(path/'session_index.jsonl', issues) or 0)
             or stat.S_ISREG(entry_type(path/'config.toml', issues) or 0)
             or (directory(path/'sessions', issues) and directory(path/'archived_sessions', issues))
+            or stat.S_ISREG(entry_type(path/'thread_history_1.sqlite', issues) or 0)
         ):
             return 'codex'
         if directory(path/'brain', issues) and next(transcripts('antigravity', path, issues), None):
@@ -126,11 +139,34 @@ def discover(home, env, issues, excluded, searched):
                         for child in children(sub, issues):
                             if agent(child.name):
                                 yield from visit(agent(child.name), child)
+    # Cowork keeps real Claude transcripts outside ~/.claude. Enumerate only
+    # the documented account/org/local-task layout, without following links.
+    for app in claude_desktop_homes(home, env):
+        if blocked(app) or not directory(app, issues):
+            continue
+        if any(directory(app/part, issues) for part in ('claude-code-sessions','local-agent-mode-sessions')):
+            yield 'claude', app
+        parent = app/'local-agent-mode-sessions'
+        if not directory(parent, issues):
+            continue
+        for account in children(parent, issues):
+            if blocked(account) or not directory(account, issues):
+                continue
+            for org in children(account, issues):
+                if blocked(org) or not directory(org, issues):
+                    continue
+                for task in children(org, issues):
+                    if task.name.startswith('local_') and not blocked(task) and directory(task, issues):
+                        yield from visit('claude', task/'.claude')
 
 
 def transcripts(src, root, issues):
     if not directory(root, issues):
         return
+    if src == 'codex':
+        path = root/'thread_history_1.sqlite'
+        if stat.S_ISREG(entry_type(path, issues) or 0):
+            yield path
     if src == 'antigravity':
         brain = root if root.name == 'brain' else root/'brain'
         if not directory(brain, issues):
@@ -158,6 +194,51 @@ def transcripts(src, root, issues):
                 pending.append(path)
             elif stat.S_ISREG(mode) and path.suffix == '.jsonl':
                 yield path
+
+
+def subagent_transcripts(src, root, issues):
+    """Enumerate Claude Code subagent transcripts under projects/**/subagents/*.jsonl."""
+    if src != 'claude' or not directory(root, issues):
+        return
+    pending = [root / part for part in LAYOUTS[src]]
+    while pending:
+        folder = pending.pop()
+        if not directory(folder, issues):
+            continue
+        for path in children(folder, issues):
+            mode = entry_type(path, issues) or 0
+            if not stat.S_ISDIR(mode):
+                continue
+            if path.name == 'subagents':
+                sub_pending = [path]
+                while sub_pending:
+                    sub_dir = sub_pending.pop()
+                    if not directory(sub_dir, issues):
+                        continue
+                    for item in children(sub_dir, issues):
+                        smode = entry_type(item, issues) or 0
+                        if stat.S_ISDIR(smode):
+                            sub_pending.append(item)
+                        elif stat.S_ISREG(smode) and item.suffix == '.jsonl':
+                            yield item
+            else:
+                pending.append(path)
+
+
+def subagent_inventory(coverage, issues):
+    """Collect deduplicated Claude subagent transcript paths for resource telemetry."""
+    files = []
+    seen = set()
+    for row in coverage:
+        src = row.get('source')
+        if src != 'claude':
+            continue
+        root = Path(row['root'])
+        for path in subagent_transcripts(src, root, issues):
+            if (src, path) not in seen:
+                seen.add((src, path))
+                files.append((src, path))
+    return files
 
 
 def absolute(path):

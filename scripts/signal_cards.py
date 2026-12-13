@@ -120,7 +120,7 @@ def streak_note(scene, s, ru):
     best, gap = p['streak'], p['longest_break']
     note = f'Дней подряд: {best}.' if ru else f'{best} days in a row.'
     if gap:
-        note += f' Самая длинная пауза: {gap} дн.' if ru else f' Longest gap with no records: {gap} days.'
+        note += f' Самый долгий пробел в записях: {gap} дн.' if ru else f' Longest gap with no records: {gap} days.'
     return note
 
 
@@ -283,10 +283,10 @@ def _wall(hero, unit, rows, foot, ru):
         cells.append(f'<li style="--j:{i}"><button type="button" class="rpg-medal" data-badge="{code}" '
                      f'data-unlocked="{unlocked}" aria-label="{E(desc)}" title="{E(desc)}">'
                      f'<span aria-hidden="true">{E(icon)}</span><b>{E(label)}</b></button></li>')
-    tip = E(next((f'{label[2:]} · {condition}' for label,condition,earned in rows if earned),foot))
+    tip = E(next((f'{label[2:]} · {condition}' for label,condition,earned in rows if earned),''))
     return (f'<figure class="signal-visual rpg-wall"><figcaption><strong>{hero}</strong> {unit}</figcaption>'
             f'<ul class="rpg-board">{"".join(cells)}</ul><output aria-live="polite">{tip}</output>'
-            f'<p class="rpg-locked">{E(foot)}</p><noscript><ol>' +
+            '<noscript><ol>' +
             ''.join(f'<li>{E(k)}: {E(v)}</li>' for k, v, _ in rows) + '</ol></noscript></figure>')
 
 
@@ -295,7 +295,7 @@ def rpg_scene(scene, s, year, index, kicker, title, body, detail, ru):
     return print_scene(scene, content, index, kicker, title, body, detail, ru, s, year)
 
 
-def print_scene(scene, content, index, kicker, title, body, detail, ru, s=None, year=None):
+def print_scene(scene, content, index, kicker, title, body, detail, ru, s=None, year=None, *, crest_shape=None):
     """Pure presentation layer used after binding. No data-reading or classification."""
     hero, unit, rows, chips, foot = content
     tone = ''
@@ -303,7 +303,11 @@ def print_scene(scene, content, index, kicker, title, body, detail, ru, s=None, 
         marks=s['badge_ids']
         skin=crest.edition(marks, s.get('version',2)==2)
         tone=f' data-class="{skin["class_id"]}" data-rarity="{skin["rarity"]}"'
-        art=crest.crest_art(marks,ru,s.get('version',2)==2)
+        art=crest.crest_art(marks,ru,s.get('version',2)==2,shape=crest_shape)
+    elif scene == 'toolkit' and s:
+        recap=av.skill_recap(s,ru)
+        art=av.skill_board(recap,ru)
+        body=''
     elif scene == 'badges':
         art = _wall(hero, unit, rows, foot, ru)
     else:
@@ -321,6 +325,11 @@ def print_scene(scene, content, index, kicker, title, body, detail, ru, s=None, 
         art = (f'<figure class="signal-visual rpg-print"><figcaption><strong style="--n:{max(2,len(hero))}">{E(hero)}</strong>'
                f'<span style="--n:{max(2,len(unit))}">{E(unit)}</span></figcaption>'
                f'{graph}<ol>{"".join(items)}</ol>{bottom}</figure>')
+    if scene=='busiest' and s and year:
+        record=av.prompt_peak(s,year,ru)
+        if record:
+            body=''
+            art+=av.prompt_peak_markup(record,ru)
     theme = 0 if scene in ('class','badges') else index%6
     return (f'<section class="slide signals rpg layout-{scene} theme-{theme}" data-index="{index}"{tone} '
             f'aria-label="{E(kicker)}"><div class="scene"><div class="copy">{title}{body}{detail}</div>{art}</div></section>')

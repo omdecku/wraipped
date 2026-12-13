@@ -44,6 +44,27 @@ class AfterglowTest(TestCase):
         self.assertIn('--digits:12">13<span class="digit-group">126</span>',html)
         self.assertIn('**13126122460**',(self.root/'story.md').read_text(encoding='utf8'))
 
+    def test_project_eras_have_independent_signals_and_preserve_periods(self):
+        card=dict(kind='rank',layout='eras',title='Projects',kicker='Calendar')
+        self.story['cards']=[card]
+        for n in (1,3,5):
+            card['items']=[dict(period=f'Month {i+1} · {19-i} sessions',label=f'Project {i+1}',
+                                value=f'Caption {i+1}') for i in range(n)]
+            result=self.render()
+            self.assertEqual(result.returncode,0,result.stderr)
+            html=(self.root/'story.html').read_text(encoding='utf8')
+            rail=html.split('<ol class="era-track"',1)[1].split('</ol>',1)[0]
+            rows=rail.split('<li ')[1:]
+            self.assertEqual(len(rows),n)
+            self.assertEqual(len({row.split('data-station="')[1].split('"')[0] for row in rows}),n)
+            for item,row in zip(card['items'],rows):
+                marker=row.index('class="era-marker" aria-hidden="true"')
+                self.assertLess(row.index(item['period']),row.index(item['label']))
+                self.assertLess(row.index(item['label']),marker)
+                self.assertLess(marker,row.index(item['value']))
+                self.assertIn('focusable="false"',row)
+            self.assertNotIn('data-station', (self.root/'story.md').read_text(encoding='utf8'))
+
     def test_project_calendar_is_not_a_comparison(self):
         card=dict(kind='rank',layout='eras',title='Projects by month',kicker='Calendar')
         self.story['cards']=[card]

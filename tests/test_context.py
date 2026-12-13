@@ -36,6 +36,36 @@ class ContextTest(unittest.TestCase):
     def inspect(self,action,*args):
         return json.loads(self.run_cli('--evidence','--explore',action,*args))['result']['items']
 
+    def test_phrase_counts_are_bound_to_short_user_turns_only(self):
+        from stats_snapshot import phrase_digest
+        from press import bind_phrases, phrase_scene
+        for text in ['Red kite!', 'red kite', 'Red KITE?', 'Keep going', 'keep going', 'the and', 'the and',
+                     'Read instructions', 'Read instructions', 'this@example.net', 'this@example.net',
+                     'a pasted\nparagraph','a pasted\nparagraph']:
+            self.add(text)
+        self.rows.append(dict(self.rows[0]))
+        self.add('Red kite',role='assistant')
+        self.run_cli()
+        raw=(self.out/'stats.json').read_bytes()
+        self.assertNotIn(b'red kite',raw.lower())
+        self.run_cli('--evidence')
+        self.assertEqual(raw,(self.out/'stats.json').read_bytes())
+        stats=json.loads(raw)
+        path=self.out/'phrase-candidates.json'
+        rows=json.loads(path.read_bytes())
+        self.assertEqual(rows,[dict(text='red kite',count=3),dict(text='keep going',count=2)])
+        self.assertEqual(stats['phrase_digest_v1'],phrase_digest(rows))
+        story=dict(cards=[dict(kind='share')],composition='rhythm',phrase_picks=[2,1])
+        bind_phrases(story,stats,self.out/'stats.json')
+        result=phrase_scene(story['cards'][0],0,False)
+        self.assertIn('Red kite',result)
+        self.assertIn('×2',result)
+        self.assertNotIn('<details',result)
+        rows[0]['count']+=1
+        path.write_text(json.dumps(rows),'utf8')
+        with self.assertRaisesRegex(ValueError,'does not match'):
+            bind_phrases(dict(story,cards=[dict(kind='share')]),stats,self.out/'stats.json')
+
     def test_calendar_precedes_portrait_limit_and_preserves_gaps(self):
         for i in range(22):
             self.add('Build the project',project=f'E:/sample/private-{i}')
