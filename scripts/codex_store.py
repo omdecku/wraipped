@@ -1,6 +1,7 @@
 """Adapter for Codex projected history. Reasoning, hooks and raw tool outputs are not selected."""
 from collections import Counter
 from datetime import datetime, timezone
+import gzip
 import json
 from pathlib import Path
 import sqlite3
@@ -219,12 +220,20 @@ def records(path, source, issues, store=None):
     if store is not None:
         yield from store.records()
         return
-    with path.open(encoding='utf-8', errors='replace') as f:
-        for i, line in enumerate(f, 1):
-            try:
-                row = json.loads(line)
-            except ValueError:
-                issues['invalid_json'] += 1
-                continue
-            if isinstance(row, dict):
-                yield i, row
+    opener = (lambda p: gzip.open(p, 'rt', encoding='utf-8', errors='replace')) if path.name.endswith('.jsonl.gz') else (
+        lambda p: p.open(encoding='utf-8', errors='replace'))
+    try:
+        with opener(path) as f:
+            for i, line in enumerate(f, 1):
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    issues['invalid_json'] += 1
+                    continue
+                if isinstance(row, dict):
+                    yield i, row
+    except (gzip.BadGzipFile, EOFError, OSError):
+        if path.name.endswith('.jsonl.gz'):
+            issues['unreadable_compressed_file'] += 1
+        else:
+            raise

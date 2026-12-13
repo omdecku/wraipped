@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Read-only local history collector with lightweight dominant-language detection."""
-import argparse, collections, datetime as dt, hashlib, json, re
+import argparse, collections, datetime as dt, gzip, hashlib, json, re
 from pathlib import Path
 from profile_discovery import inventory, subagent_inventory, absolute
 from share_metrics import Metrics, REWORK
 from stats_snapshot import FIELD, checksum, phrase_candidate, phrase_digest
 from signal_metrics import SignalMetrics, resolve_timezone
-from coding_metrics import CodingMetrics, antigravity_files, ag_session, ag_user
+from coding_metrics import CodingMetrics, antigravity_files, ag_session, ag_user, ag_cwd, file_stem
 from codex_store import CodexHistory, records, message as projected_message
 from source_inventory import supplementary, coverage_diagnostics
 from claude_export import parse_claude_export
@@ -64,65 +64,70 @@ def codex_mirrors(path):
     """Match event/response/projected mirrors one-to-one; repeated same-stream messages survive."""
     pending = collections.defaultdict(collections.deque)
     skip = set()
-    session = path.stem
-    with path.open(encoding='utf8', errors='replace') as f:
-        for i, line in enumerate(f, 1):
-            if '"event_msg"' not in line and '"response_item"' not in line and '"session_meta"' not in line:
-                continue
-            try:
-                row = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(row, dict) or not isinstance(row.get('payload'), dict):
-                continue
-            p = row['payload']
-            kind = row.get('type')
-            if kind == 'session_meta':
-                session = str(p.get('id') or session)
-                pending.clear()
-                continue
-            stream = 'event' if kind == 'event_msg' else 'response'
-            if kind == 'event_msg' and p.get('type') == 'item_completed':
-                msg = projected_message(p.get('item') or {})
-                if msg is None:
+    session = file_stem(path)
+    opener = (lambda p: gzip.open(p, 'rt', encoding='utf8', errors='replace')) if path.name.endswith('.jsonl.gz') else (
+        lambda p: p.open(encoding='utf8', errors='replace'))
+    try:
+        with opener(path) as f:
+            for i, line in enumerate(f, 1):
+                if '"event_msg"' not in line and '"response_item"' not in line and '"session_meta"' not in line:
                     continue
-                role, body = msg['role'], text(msg['content'])
-                stream = 'projection'
-            elif kind == 'event_msg':
-                role = {'user_message':'user','agent_message':'assistant'}.get(str(p.get('type')))
-                body = text(p.get('message'))
-            elif kind == 'response_item' and p.get('type') == 'message':
-                role = p.get('role')
-                if role == 'assistant' and p.get('phase') != 'final_answer':
+                try:
+                    row = json.loads(line)
+                except ValueError:
                     continue
-                body = text(p.get('content'))
-            else:
-                continue
-            stamp = timestamp(row.get('timestamp'))
-            if not stamp or role not in ('user','assistant') or not body.strip():
-                continue
-            key = (session,role,hashlib.sha256(body.strip().encode()).digest())
-            candidates = pending[key]
-            while candidates and i - candidates[0][0] > 24:
-                candidates.popleft()
-            match = next((x for x in reversed(candidates) if stream not in x[2] and
-                          abs((stamp-x[1]).total_seconds()) <= 5), None)
-            if match:
-                ranks = {'event': 0, 'response': 1, 'projection': 2}
-                if ranks[stream] < ranks[match[3]]:
-                    skip.add(match[0])
-                    match[0], match[3] = i, stream
+                if not isinstance(row, dict) or not isinstance(row.get('payload'), dict):
+                    continue
+                p = row['payload']
+                kind = row.get('type')
+                if kind == 'session_meta':
+                    session = str(p.get('id') or session)
+                    pending.clear()
+                    continue
+                stream = 'event' if kind == 'event_msg' else 'response'
+                if kind == 'event_msg' and p.get('type') == 'item_completed':
+                    msg = projected_message(p.get('item') or {})
+                    if msg is None:
+                        continue
+                    role, body = msg['role'], text(msg['content'])
+                    stream = 'projection'
+                elif kind == 'event_msg':
+                    role = {'user_message':'user','agent_message':'assistant'}.get(str(p.get('type')))
+                    body = text(p.get('message'))
+                elif kind == 'response_item' and p.get('type') == 'message':
+                    role = p.get('role')
+                    if role == 'assistant' and p.get('phase') != 'final_answer':
+                        continue
+                    body = text(p.get('content'))
                 else:
-                    skip.add(i)
-                match[2].add(stream)
-            else:
-                candidates.append([i,stamp,{stream},stream])
+                    continue
+                stamp = timestamp(row.get('timestamp'))
+                if not stamp or role not in ('user','assistant') or not body.strip():
+                    continue
+                key = (session,role,hashlib.sha256(body.strip().encode()).digest())
+                candidates = pending[key]
+                while candidates and i - candidates[0][0] > 24:
+                    candidates.popleft()
+                match = next((x for x in reversed(candidates) if stream not in x[2] and
+                              abs((stamp-x[1]).total_seconds()) <= 5), None)
+                if match:
+                    ranks = {'event': 0, 'response': 1, 'projection': 2}
+                    if ranks[stream] < ranks[match[3]]:
+                        skip.add(match[0])
+                        match[0], match[3] = i, stream
+                    else:
+                        skip.add(i)
+                    match[2].add(stream)
+                else:
+                    candidates.append([i,stamp,{stream},stream])
+    except (gzip.BadGzipFile, EOFError, OSError):
+        pass
     return skip
 
 
 def parse(path, source, stats, metadata=False, store=None, seen_uuids=None):
     cwd = None
-    session = ag_session(path) if source == "antigravity" else path.stem
+    session = ag_session(path) if source == "antigravity" else file_stem(path)
     mirrors = codex_mirrors(path) if source == 'codex' and store is None else set()
     subagent = False
     for line_no, r in records(path, source, stats, store):
@@ -188,6 +193,7 @@ def parse(path, source, stats, metadata=False, store=None, seen_uuids=None):
             when = r.get('timestamp')
             rid = None
         elif source == 'antigravity':
+            cwd = ag_cwd(r) or cwd
             if r.get('type') == 'USER_INPUT' and r.get('source') == 'USER_EXPLICIT':
                 role='user'; s=ag_user(r.get('content'))
             elif r.get('type') == 'PLANNER_RESPONSE' and r.get('source') == 'MODEL':
@@ -470,8 +476,12 @@ def main():
     }
     if store_audit:
         out['native_store_coverage'] = store_audit
-    out['supplementary_coverage'] = supplementary(coverage,a.year,issues)
-    diagnostics = coverage_diagnostics(source_ranges, out['supplementary_coverage'], days)
+    supp_sessions = {}
+    out['supplementary_coverage'] = supplementary(coverage,a.year,issues,session_sink=supp_sessions)
+    parsed_session_ids = set(sessions) | {(s, sid) for (s, sid, _, _) in coding.events} | {(s, sid) for (s, sid, _) in coding.usage}
+    diagnostics = coverage_diagnostics(source_ranges, out['supplementary_coverage'], days,
+                                       parsed_sessions=parsed_session_ids,
+                                       supplementary_sessions=supp_sessions)
     if diagnostics:
         out['coverage_diagnostics'] = diagnostics
     # Supplementary failures are discovered after the canonical transcript pass.
@@ -535,6 +545,8 @@ def main():
         print('NOTICE: Some supplementary sources are partial or unsupported; inspect supplementary_coverage in stats.json.')
     if out.get('coverage_diagnostics', {}).get('claude_transcripts_swept', {}).get('swept'):
         print('NOTICE: Claude transcripts start >7 days after history/cache records (possible 30-day cleanupPeriodDays sweep); inspect coverage_diagnostics in stats.json.')
+    if out.get('coverage_diagnostics', {}).get('missing_sessions_by_source'):
+        print('NOTICE: Some session IDs present in supplementary indexes/histories were not found in parsed transcripts; inspect coverage_diagnostics.missing_sessions_by_source in stats.json.')
 
 
 if __name__ == '__main__':

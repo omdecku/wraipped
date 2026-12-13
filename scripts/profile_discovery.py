@@ -192,8 +192,10 @@ def transcripts(src, root, issues):
             mode = entry_type(path, issues) or 0
             if stat.S_ISDIR(mode):
                 pending.append(path)
-            elif stat.S_ISREG(mode) and path.suffix == '.jsonl':
+            elif stat.S_ISREG(mode) and (path.suffix == '.jsonl' or path.name.endswith('.jsonl.gz')):
                 yield path
+            elif stat.S_ISREG(mode) and path.suffix == '.gz':
+                issues['skipped_compressed_file'] += 1
 
 
 def subagent_transcripts(src, root, issues):

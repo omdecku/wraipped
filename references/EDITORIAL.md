@@ -152,7 +152,7 @@ Synthetic calibration only; don't reuse these lines: an otherwise correct on-car
 
 ## Read it twice
 
-Read only the headlines in sequence. Cut generic names and duplicate punchlines. Then read every quote and outcome beside its source, including the end of the session. Check dates, speakers, intervening tasks and conflicting evidence. Apply the same scrutiny to the cover, details, captions and final callbacks. Never upgrade an assistant report into a confirmed result.
+Read only the headlines in sequence. Cut generic names and duplicate punchlines. Then verify every quote and every outcome **separately** against its source: a real opening quote never verifies what happened at the end of the episode. For final candidate stories, batch-fetch opening and closing turns via `collect.py --evidence --explore edges --refs <id1,id2,...>` instead of dumping full transcripts, and confirm the actual resolution independently. Check dates, speakers, intervening tasks and conflicting evidence. Apply the same scrutiny to the cover, details, captions and final callbacks. Never upgrade an assistant report into a confirmed result.
 
 For a rich archive aim for five concrete scenes, three distinct project arcs, five original lines and three observations grounded in independent episodes. Prefer one surprising moment with a direct punchline. Do not pair distant events into a progress narrative. These targets do not justify padding. Only the owner can judge recognition, surprise and willingness to share.
 

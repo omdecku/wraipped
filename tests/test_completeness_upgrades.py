@@ -1,5 +1,6 @@
 """Tests for completeness upgrades: subagent resources, UUID dedup, swept detector, model retention, clean(), claude.ai export."""
 from collections import Counter
+import gzip
 import json
 from pathlib import Path
 import subprocess
@@ -188,6 +189,99 @@ class CompletenessUpgradesTests(unittest.TestCase):
         self.assertEqual(stats['sources_user_turns'], {'claude-web': 1})
         self.assertEqual(stats['assistant_records'], 1)
         self.assertEqual(stats['signal']['version'], 1)
+
+    def test_missing_session_ids_flagged_on_active_date_and_codex_jsonl_gz_parsed(self):
+        # Claude has 1 transcript on 2026-06-10, but history.jsonl lists 3 sessions on that same date.
+        self.write_jsonl('.claude/projects/p/s1.jsonl', [
+            {'type': 'user', 'sessionId': 'sess-present', 'uuid': 'u1',
+             'timestamp': '2026-06-10T10:00:00Z', 'message': {'content': 'Hello from present session'}},
+        ])
+        ts_ms = 1781085600000  # 2026-06-10T10:00:00Z
+        self.write_jsonl('.claude/history.jsonl', [
+            {'timestamp': ts_ms, 'sessionId': 'sess-present', 'display': 'ok'},
+            {'timestamp': ts_ms + 1000, 'sessionId': 'sess-missing-1', 'display': 'gone 1'},
+            {'timestamp': ts_ms + 2000, 'sessionId': 'sess-missing-2', 'display': 'gone 2'},
+        ])
+        # Codex has a compressed .jsonl.gz log plus an unsupported .gz archive.
+        gz_path = self.root / '.codex/archived_sessions/rollout-gz.jsonl.gz'
+        gz_path.parent.mkdir(parents=True, exist_ok=True)
+        rows = [
+            {'type': 'session_meta', 'timestamp': '2026-06-10T12:00:00Z',
+             'payload': {'id': 'codex-gz-1', 'cwd': 'E:/VC/demo-app'}},
+            {'type': 'event_msg', 'timestamp': '2026-06-10T12:00:01Z',
+             'payload': {'type': 'user_message', 'message': 'Prompt from gzipped rollout'}},
+        ]
+        with gzip.open(gz_path, 'wt', encoding='utf-8') as f:
+            for r in rows:
+                f.write(json.dumps(r) + '\n')
+        (self.root / '.codex/archived_sessions/other.tar.gz').write_bytes(b'not-jsonl')
+
+        out = self.root / 'out'
+        proc = subprocess.run([sys.executable, str(ROOT / 'scripts/collect.py'), '--year', '2026',
+                               '--no-defaults', '--claude-home', str(self.root / '.claude'),
+                               '--codex-home', str(self.root / '.codex'),
+                               '--out', str(out)], check=True, capture_output=True, text=True)
+        stats = json.loads((out / 'stats.json').read_text(encoding='utf-8'))
+        self.assertEqual(stats['sources_user_turns'], {'claude': 1, 'codex': 1})
+        self.assertEqual(stats['issues']['skipped_compressed_file'], 1)
+        missing = stats['coverage_diagnostics']['missing_sessions_by_source']['claude']
+        self.assertEqual(missing['missing_unique'], 2)
+        self.assertEqual(missing['by_surface']['prompt_history'], {'missing': 2, 'supplementary_total': 3})
+        self.assertNotIn('sess-missing-1', json.dumps(stats))
+        self.assertIn('missing_sessions_by_source', proc.stdout)
+
+    def test_antigravity_cwd_and_session_project_inheritance_preserve_project_months(self):
+        # Antigravity transcript with workspace_uris on first record, none on later user turns.
+        for month, sid in [('02', 'ag-feb'), ('03', 'ag-mar'), ('04', 'ag-apr')]:
+            self.write_jsonl(f'antigravity/brain/{sid}/.system_generated/logs/transcript_full.jsonl', [
+                {'type': 'SESSION_META', 'created_at': f'2026-{month}-10T09:00:00Z',
+                 'workspace_uris': ['file:///E:/VC/my-app']},
+                {'type': 'USER_INPUT', 'source': 'USER_EXPLICIT', 'step_index': 1,
+                 'created_at': f'2026-{month}-10T09:01:00Z', 'content': f'Work on app in month {month}'},
+            ])
+        out = self.root / 'out'
+        subprocess.run([sys.executable, str(ROOT / 'scripts/collect.py'), '--year', '2026',
+                        '--no-defaults', '--antigravity-home', str(self.root / 'antigravity'),
+                        '--evidence', '--out', str(out)], check=True, capture_output=True)
+        stats = json.loads((out / 'stats.json').read_text(encoding='utf-8'))
+        self.assertEqual(stats['coding_metrics']['working_directories_by_source']['antigravity'], 1)
+        pm = json.loads((out / 'project-months.json').read_text(encoding='utf-8'))
+        months = sorted(r['month'] for r in pm)
+        self.assertEqual(months, ['2026-02', '2026-03', '2026-04'])
+
+    def test_batch_edges_returns_opening_and_closing_for_multiple_sessions(self):
+        for idx, (sid, start_txt, end_txt) in enumerate([
+            ('s-one', 'Start bug one', 'Confirmed bug one fixed'),
+            ('s-two', 'Start refactor two', 'Rolled back refactor two'),
+        ], 1):
+            rows = [{'type': 'user', 'sessionId': sid, 'uuid': f'u-{idx}-0', 'cwd': 'E:/VC/my-app',
+                     'timestamp': f'2026-05-0{idx}T10:00:00Z', 'message': {'content': start_txt}}]
+            for mid in range(1, 6):
+                rows.append({'type': 'user', 'sessionId': sid, 'uuid': f'u-{idx}-{mid}',
+                             'timestamp': f'2026-05-0{idx}T10:0{mid}:00Z', 'message': {'content': f'Middle chatter {mid}'}})
+            rows.append({'type': 'user', 'sessionId': sid, 'uuid': f'u-{idx}-9',
+                         'timestamp': f'2026-05-0{idx}T10:09:00Z', 'message': {'content': end_txt}})
+            self.write_jsonl(f'.claude/projects/p/{sid}.jsonl', rows)
+
+        out = self.root / 'out'
+        subprocess.run([sys.executable, str(ROOT / 'scripts/collect.py'), '--year', '2026',
+                        '--no-defaults', '--claude-home', str(self.root / '.claude'),
+                        '--evidence', '--out', str(out)], check=True, capture_output=True)
+        portrait = json.loads((out / 'portrait.json').read_text(encoding='utf-8'))
+        ep_ids = [c['id'] for c in portrait['candidates'][:2]]
+        self.assertEqual(len(ep_ids), 2)
+
+        res = subprocess.run([sys.executable, str(ROOT / 'scripts/collect.py'), '--year', '2026',
+                              '--no-defaults', '--claude-home', str(self.root / '.claude'),
+                              '--evidence', '--explore', 'edges', '--refs', ','.join(ep_ids),
+                              '--out', str(out)], check=True, capture_output=True, text=True)
+        payload = json.loads(res.stdout)['result']
+        self.assertEqual(payload['total'], 2)
+        texts = [item['text'] for group in payload['sessions'] for item in group['items']]
+        self.assertTrue(any('Start bug one' in t for t in texts))
+        self.assertTrue(any('Confirmed bug one fixed' in t for t in texts))
+        self.assertTrue(any('Start refactor two' in t for t in texts))
+        self.assertTrue(any('Rolled back refactor two' in t for t in texts))
 
 
 if __name__ == '__main__':

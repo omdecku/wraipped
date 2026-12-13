@@ -84,6 +84,7 @@ def screen_breadth(body):
 def options(parser):
     parser.add_argument('--explore', choices=['projects','tasks','timeline','episode','edges','around','related','search','user-pass','session'])
     parser.add_argument('--ref', help='Opaque session, episode or turn ID')
+    parser.add_argument('--refs', action='append', default=[], help='Repeatable or comma-separated episode/turn/session IDs for batch edges')
     parser.add_argument('--project', help='Opaque project ID')
     parser.add_argument('--query', help='Literal substring for search')
     parser.add_argument('--limit', type=int, default=12)
@@ -151,6 +152,13 @@ class Archive:
     def build(self):
         for rows in self.sessions.values():
             rows.sort(key=lambda t:t['time'])
+            # Inherit a session's project only when the session has one unambiguous project.
+            proj_set = {t['project'] for t in rows if t['project']}
+            if len(proj_set) == 1:
+                only_proj = next(iter(proj_set))
+                for t in rows:
+                    if not t['project']:
+                        t['project'] = only_proj
             task = None
             for i,t in enumerate(rows):
                 t['index'] = i
@@ -497,12 +505,41 @@ class Archive:
                     and (m:=rx.search(t['text']))]
             rows.sort(key=lambda pair:pair[0]['time'])
         elif action=='edges':
-            t = self.turns.get(a.ref)
-            if a.ref in self.tasks:
-                t = self.tasks[a.ref]['rows'][0]
-            if not t:
-                raise ValueError('Unknown episode or turn ID')
-            rows = self.edges(t['session'])
+            refs = []
+            for raw in (getattr(a, 'refs', None) or ()):
+                refs.extend(x.strip() for x in raw.split(',') if x.strip())
+            if a.ref:
+                refs.insert(0, a.ref)
+            if not refs:
+                raise ValueError('Edges needs --ref or --refs')
+            def _resolve_session(ref):
+                if ref in self.sessions:
+                    return ref
+                t = self.turns.get(ref)
+                if ref in self.tasks:
+                    t = self.tasks[ref]['rows'][0]
+                return t['session'] if t else None
+            if len(refs) == 1 and not getattr(a, 'refs', None):
+                sid = _resolve_session(refs[0])
+                if not sid:
+                    raise ValueError('Unknown episode or turn ID')
+                rows = self.edges(sid)
+            else:
+                groups, seen_sids = [], set()
+                for ref in refs:
+                    sid = _resolve_session(ref)
+                    if not sid:
+                        raise ValueError(f'Unknown episode, session or turn ID: {ref}')
+                    if sid in seen_sids:
+                        continue
+                    seen_sids.add(sid)
+                    edge_rows = self.edges(sid)
+                    groups.append(dict(
+                        ref=ref, session=sid, total_turns=len(self.sessions[sid]),
+                        items=[excerpt(t, 1200) for t in edge_rows],
+                    ))
+                page = groups[a.offset:a.offset+a.limit]
+                return dict(total=len(groups), sessions=page)
         elif action=='around':
             t = self.turns.get(a.ref)
             if not t:

@@ -1,6 +1,7 @@
 """Conservative telemetry from native logs. No command bodies, paths or thoughts exported."""
 from collections import Counter, defaultdict
 import hashlib, json, re
+from urllib.parse import unquote
 from profile_discovery import transcripts
 from signal_native import (SignalNative, category, valid_model_id,
                            _claude_diff, patch_lines, _TOOL_RESPONSE, _TOOL_FAILURE)
@@ -19,6 +20,41 @@ def antigravity_files(root):
 
 
 def ag_session(path): return path.parents[2].name
+
+def file_stem(path):
+    return path.name[:-9] if path.name.endswith('.jsonl.gz') else path.stem
+
+def _uri_to_path(uri):
+    if not isinstance(uri, str) or not uri.strip():
+        return None
+    val = unquote(uri.strip())
+    if val.lower().startswith('file:///'):
+        rest = val[8:]
+        return rest if re.match(r'^[A-Za-z]:', rest) else '/' + rest
+    if val.lower().startswith('file://'):
+        return val[7:]
+    return val
+
+def ag_cwd(row):
+    """Extract a project/workspace path from Antigravity transcript records when present."""
+    if not isinstance(row, dict):
+        return None
+    containers = [row]
+    meta = row.get('metadata')
+    if isinstance(meta, dict):
+        containers.append(meta)
+    for obj in containers:
+        for key in ('cwd', 'workspace', 'workspace_root', 'workspace_path', 'project_root', 'project'):
+            val = obj.get(key)
+            if isinstance(val, str) and val.strip():
+                return _uri_to_path(val)
+        uris = obj.get('workspace_uris')
+        if isinstance(uris, list):
+            for u in uris:
+                p = _uri_to_path(u)
+                if p:
+                    return p
+    return None
 
 def ag_user(s):
     if not isinstance(s,str): return ''
@@ -50,7 +86,7 @@ class CodingMetrics:
         if src not in ('claude','codex','antigravity'): return
         if subagent_only:
             self.sub_files[src]+=1
-        sid=ag_session(path) if src=='antigravity' else path.stem
+        sid=ag_session(path) if src=='antigravity' else file_stem(path)
         previous=None; prior_time=None; cwd=None; model=None; sub=False; calls={}; errors=set(); local_usage={}; local_sub_usage={}; file_seq=[]; sub_file_seq=[]; sub_codex_patches={}
         try:
             def native_rows():
@@ -190,6 +226,8 @@ class CodingMetrics:
                             else:self.issues['codex_initial_baseline_excluded']+=1
                             previous=v;prior_time=t
                 elif src=='antigravity':
+                    cwd = ag_cwd(r) or cwd
+                    self.project(src, t, cwd)
                     if self.native is not None: self.native.feed(src,sid,t,r,p)
                     # Legacy counters use explicit model records only.
                     if kind=='PLANNER_RESPONSE' and r.get('source')=='MODEL':

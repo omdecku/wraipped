@@ -53,7 +53,7 @@ def read_json(path):
         return json.load(f)
 
 
-def history(path, source, year):
+def history(path, source, year, session_out=None):
     counts, sessions = Counter(), set()
     invalid = 0
     with path.open(encoding='utf-8',errors='replace') as f:
@@ -73,11 +73,13 @@ def history(path, source, year):
                 sid = row.get('sessionId') if source == 'claude' else row.get('session_id')
                 if isinstance(sid,str) and sid:
                     sessions.add(sid)
+    if session_out is not None:
+        session_out.update(sessions)
     return dict(records=sum(counts.values()),sessions=len(sessions),dates=dict(sorted(counts.items())),
                 invalid_records=invalid,scope='Prompt-history rows; separate from transcript prompt counts; UTC dates')
 
 
-def desktop_index(root, year, issues):
+def desktop_index(root, year, issues, session_out=None):
     sessions = {}
     invalid = 0
     for account in children(root,issues):
@@ -104,6 +106,8 @@ def desktop_index(root, year, issues):
                                          max(turns or 0,prev[1] or 0) if prev else turns)
                 except (OSError,ValueError):
                     invalid += 1
+    if session_out is not None:
+        session_out.update(sessions.keys())
     counts = Counter(day for day,_ in sessions.values())
     return dict(sessions=len(sessions),completed_turns=sum(n or 0 for _,n in sessions.values()),
                 sessions_with_turn_count=sum(n is not None for _,n in sessions.values()),
@@ -111,8 +115,12 @@ def desktop_index(root, year, issues):
                 scope='Desktop index session starts and lifetime completed turns; not daily user messages')
 
 
-def supplementary(coverage, year, issues):
+def supplementary(coverage, year, issues, session_sink=None):
     result = []
+    def sink_for(src, kind):
+        if session_sink is None:
+            return None
+        return session_sink.setdefault(src, {}).setdefault(kind, set())
     for profile in coverage:
         src, root = profile['source'], Path(profile['root'])
         if src not in ('claude','codex','antigravity'):
@@ -130,7 +138,7 @@ def supplementary(coverage, year, issues):
                     issues['supplementary_source_error'] += 1
             surfaces.append(row)
         if src in ('claude','codex'):
-            add('prompt_history',root/'history.jsonl',lambda:history(root/'history.jsonl',src,year))
+            add('prompt_history',root/'history.jsonl',lambda src=src, root=root:history(root/'history.jsonl',src,year,sink_for(src,'prompt_history')))
         if src == 'claude':
             candidates = [root/'.claude.json']
             if root.name == '.claude':
@@ -197,7 +205,7 @@ def supplementary(coverage, year, issues):
             add('daily_cache',root/'stats-cache.json',cache)
             for folder,kind in [('claude-code-sessions','desktop_index'),('local-agent-mode-sessions','cowork_index')]:
                 if directory(root/folder,issues):
-                    add(kind,root/folder,lambda folder=folder:desktop_index(root/folder,year,issues))
+                    add(kind,root/folder,lambda folder=folder, kind=kind, root=root:desktop_index(root/folder,year,issues,sink_for('claude',kind)))
             desktop_tasks=root/'local-agent-mode-sessions'
             if directory(desktop_tasks,issues):
                 sizes=[]
@@ -225,7 +233,7 @@ def supplementary(coverage, year, issues):
                 surfaces.append(dict(kind='configured_schedules',status='ok',
                     tasks=sum(directory(p,issues) and regular(p/'automation.toml',issues) for p in children(configured,issues)),
                     scope='Configured automation files now; prompts and schedules are not read'))
-            def index():
+            def index(root=root):
                 counts = Counter();sessions=set();bad=0
                 with (root/'session_index.jsonl').open(encoding='utf-8',errors='replace') as f:
                     for line in f:
@@ -236,21 +244,28 @@ def supplementary(coverage, year, issues):
                             if day and isinstance(sid,str) and sid not in sessions:
                                 sessions.add(sid);counts[day]+=1
                         except (ValueError,AttributeError):bad+=1
+                out_s = sink_for('codex', 'session_index')
+                if out_s is not None:
+                    out_s.update(sessions)
                 return dict(sessions=len(sessions),updated_dates=dict(sorted(counts.items())),invalid_records=bad,
                             scope='Session-index update dates; not user-message timestamps')
             add('session_index',root/'session_index.jsonl',index)
         if src == 'antigravity':
-            def ag_index():
+            def ag_index(root=root):
                 with snapshot(root/'conversation_summaries.db') as db:
                     if not {'conversation_id','last_user_input_time','step_count'}.issubset(columns(db,'conversation_summaries')):
                         raise ValueError()
-                    counts=Counter();total=missing=0
+                    counts=Counter();total=missing=0;seen_ids=set()
                     for sid,stamp,steps in db.execute('SELECT conversation_id,last_user_input_time,step_count FROM conversation_summaries'):
                         day=date_key(stamp,year)
                         if day:
                             total+=1;counts[day]+=1
                             if isinstance(sid,str) and re.fullmatch(r'[A-Za-z0-9_-]{1,128}',sid):
+                                seen_ids.add(sid)
                                 missing+=int(not directory(root/'brain'/sid/'.system_generated'/'logs',issues))
+                out_s = sink_for('antigravity', 'conversation_index')
+                if out_s is not None:
+                    out_s.update(seen_ids)
                 return dict(sessions=total,last_user_input_dates=dict(sorted(counts.items())),
                             sessions_without_log_directory=missing,
                             scope='Conversation index: last user-input dates only; step_count includes non-user steps')
@@ -264,10 +279,12 @@ def supplementary(coverage, year, issues):
     return result
 
 
-def coverage_diagnostics(observed_source_ranges, supplementary_rows, active_days):
-    """Detect swept Claude transcripts (>7d gap vs history/cache) and list supplementary-only dates.
+def coverage_diagnostics(observed_source_ranges, supplementary_rows, active_days,
+                         parsed_sessions=None, supplementary_sessions=None):
+    """Detect swept Claude transcripts (>7d gap vs history/cache), missing session IDs, and supplementary-only dates.
 
     Strictly diagnostic: never modifies canonical user_turns, active_days, or tool denominators.
+    Raw session IDs are compared in memory only and never serialized into stats.json.
     """
     from datetime import date
     supp_dates_by_source = {}
@@ -307,6 +324,27 @@ def coverage_diagnostics(observed_source_ranges, supplementary_rows, active_days
             missing_by_source[src] = dict(count=len(extra), first=extra[0], last=extra[-1], dates=extra)
     if missing_by_source:
         diag['supplementary_only_dates'] = missing_by_source
+
+    if supplementary_sessions:
+        parsed_by_src = {}
+        for s, sid in (parsed_sessions or ()):
+            parsed_by_src.setdefault(s, set()).add(str(sid))
+        missing_sessions = {}
+        for src, kinds in sorted(supplementary_sessions.items()):
+            known = parsed_by_src.get(src, set())
+            by_kind = {}
+            all_missing = set()
+            for kind, ids in sorted(kinds.items()):
+                if not ids:
+                    continue
+                absent = ids - known
+                if absent:
+                    by_kind[kind] = dict(missing=len(absent), supplementary_total=len(ids))
+                    all_missing.update(absent)
+            if by_kind:
+                missing_sessions[src] = dict(missing_unique=len(all_missing), by_surface=by_kind)
+        if missing_sessions:
+            diag['missing_sessions_by_source'] = missing_sessions
 
     if claude_supp_dates:
         supp_first = min(claude_supp_dates)
