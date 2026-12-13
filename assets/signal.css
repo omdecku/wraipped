@@ -1,0 +1,207 @@
+/* SIGNAL charts are static figures first; the single slider scrubs exact values. */
+#slides .signals .headline{font:800 clamp(33px,min(3.9vw,6.1svh),74px)/1.07 Unbounded,Golos,sans-serif;letter-spacing:-.022em}
+#slides .signals .body{font-size:clamp(18px,1.58vw,26px);max-width:42ch}
+.signal-visual{margin:0;min-width:0;width:100%;display:grid;align-items:center;justify-items:center;gap:clamp(12px,2svh,24px)}
+.signal-reader{width:min(100%,520px);display:grid;gap:4px}
+.signal-reader output{display:flex;align-items:baseline;justify-content:space-between;font:600 clamp(16px,1.35vw,23px)/1.15 Golos,sans-serif;font-variant-numeric:tabular-nums}
+.signal-reader :is(output strong,output b){color:var(--accent);font-weight:850;font-size:1.2em}
+.signal-reader input{display:none;cursor:ew-resize;margin:0;width:100%;height:34px;accent-color:var(--accent)}
+.enhanced .signal-reader input{display:block}
+.signal-reader input:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.signal-dial{width:min(97%,54svh);height:auto;overflow:visible}
+.signal-dial text,.class-plot text{fill:currentColor;font:640 15px Golos,sans-serif;dominant-baseline:middle;text-anchor:middle}
+.signal-dial .dial-peak{font:850 42px Unbounded,Golos,sans-serif;letter-spacing:-.025em}
+.signal-dial .dial-caption{fill:var(--accent);font:800 17px Golos,sans-serif}
+.signal-dial .dial-orbit{fill:none;stroke:var(--accent);stroke-dasharray:1.7 5;stroke-width:3}
+.signal-dial path{stroke-width:16;stroke-linecap:round;stroke:var(--ink);transform-origin:center}
+.signal-dial .clock-track{stroke:var(--ink);opacity:.13}
+.signal-dial .picked{stroke:var(--accent);stroke-width:21}
+.signal-visual :is(.bin,.clock-track){cursor:crosshair}
+#slides .layout-heatmap .scene{display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:clamp(24px,5svh,65px);max-width:1380px}
+#slides .layout-heatmap .copy{display:grid;grid-template-columns:1fr .95fr;gap:16px 6%;align-items:end}
+#slides .layout-heatmap .copy details{grid-column:1/-1}
+.heat{container-type:inline-size}
+.heat-grid,.heat-months{display:grid;align-items:center;grid-template-columns:repeat(var(--weeks),minmax(0,1fr));gap:clamp(1px,.31cqw,5px);width:100%}
+.heat-grid{grid-auto-flow:column;grid-template-rows:repeat(7,auto)}
+.heat-grid i:first-child{grid-row:var(--offset)}
+.heat-months span{font:700 clamp(12px,1.42cqw,20px)/1 Golos,sans-serif;text-transform:capitalize}
+.heat i{display:block;aspect-ratio:1;border-radius:20%;background:var(--ink)}
+.heat i.q0{opacity:.115}.heat i.q1{opacity:.26}.heat i.q2{opacity:.46}.heat i.q3{opacity:.71}.heat i.q4{opacity:.92}
+.heat i.q5{background:var(--accent)}
+.heat i.picked:not(.q5){opacity:1;background:var(--bg);box-shadow:inset 0 0 0 2px var(--accent)}
+.heat i.picked{outline:2px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 2px var(--bg)}
+.heat figcaption{justify-self:end;display:flex;align-items:center;gap:12px;font-size:clamp(13px,1.15vw,19px);font-weight:600}
+.heat figcaption span{display:flex;gap:4px}.heat figcaption i{width:.82em}
+.call-sign{text-align:center}
+.call-sign h2{color:var(--accent);max-width:15ch;font:900 clamp(34px,min(4.3vw,7.2svh),80px)/1.02 Unbounded,Golos,sans-serif;letter-spacing:-.025em;transform:rotate(-4deg);margin:0 0 .25em;text-wrap:balance}
+.call-sign :is(p,small){font:620 clamp(15px,1.34vw,23px)/1.25 Golos,sans-serif}
+.call-sign small:empty{display:none}
+.class-plot{width:min(98%,42svh);height:auto}
+.plot-pulse{fill:var(--accent)}
+.call-sign ul{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0;padding:0;list-style:none}
+.signal-badge{display:flex;align-items:center;gap:.45em;font:720 clamp(14px,1.24vw,22px)/1.1 Golos,sans-serif;border:1.5px solid var(--ink);padding:.32em .74em .32em .35em;border-radius:3em}
+.signal-badge b{display:grid;place-items:center;min-width:1.9em;height:1.9em;background:var(--ink);color:var(--bg);font-size:.86em;border-radius:50%}
+@media(max-width:860px){
+ #slides .signals .scene,#slides .layout-heatmap .scene{max-width:570px;gap:clamp(16px,3.8svh,38px)}
+ #slides .signals .headline{font-size:clamp(25px,min(7.5vw,4.4svh),45px)}
+ #slides .signals .body{font-size:clamp(16px,4.35vw,21px)}
+ #slides .layout-heatmap .copy{display:flex}
+ .signal-visual{gap:clamp(10px,1.6svh,17px)}
+ .signal-dial{width:min(91%,34svh)}
+ .heat-months span{font-size:clamp(10px,2.4vw,14px)}
+ .heat-months span:nth-child(even){display:none}
+ .heat-grid{row-gap:2px}.heat-grid .bin{aspect-ratio:.6}
+ .heat i.picked{outline-width:1px;outline-offset:1px}
+ .heat figcaption{justify-self:center;gap:8px}
+ .heat .signal-reader{margin-top:14px}
+ .class-plot{width:min(90%,33svh)}
+ .call-sign h2{font-size:min(9vw,5.25svh)}
+ .call-sign ul{gap:4px}
+ .signal-badge{font-size:clamp(11px,3.29vw,15px);padding-right:.52em}
+}
+@media(prefers-reduced-motion:no-preference){
+ .enhanced .active .signal-dial .bin{animation:clock-print .68s cubic-bezier(.2,.8,.2,1) both}
+ .enhanced .active .heat-grid{animation:calendar-print .77s cubic-bezier(.2,.8,.2,1) both}
+ .enhanced .active .plot-pulse circle{animation:antenna .72s both;transform-origin:center;transform-box:fill-box}
+ .enhanced .active .signal-badge{animation:rise .37s .35s both}
+ .enhanced .active .signal-badge:nth-child(2){animation-delay:.46s}
+ .enhanced .active .signal-badge:nth-child(3){animation-delay:.57s}
+ @keyframes clock-print{from{transform:rotate(-25deg) scale(.5)}}
+ @keyframes calendar-print{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+ @keyframes antenna{from{transform:scale(.01)}66%{transform:scale(1.13)}}
+}
+@media print{.enhanced .signal-reader input{display:none}}
+
+
+/* SIGNAL RPG — editorial posters, not an admin dashboard. */
+.signal-observation{color:var(--accent);font:680 clamp(15px,1.27vw,22px)/1.3 Golos,sans-serif;max-width:48ch}
+#slides .layout-heatmap .signal-observation{grid-column:2;align-self:start;margin-top:-.15em}
+#slides .rpg .scene{gap:5%;grid-template-columns:44% 51%}
+#slides .rpg .headline{font-size:clamp(34px,min(3.9vw,6.1svh),76px);letter-spacing:-.04em}
+#slides .rpg .body{font-size:clamp(17px,1.52vw,25px);max-width:39ch}
+.rpg-print,.rpg-wall{position:relative;width:100%;margin:0;min-width:0;container-type:inline-size}
+.rpg-print{display:grid;align-content:center;gap:clamp(14px,2.7svh,32px)}
+.rpg-print figcaption{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.rpg-print figcaption strong{font:900 min(22cqw,19svh,calc(135cqw / var(--n)))/1 Golos,sans-serif;letter-spacing:-.06em;white-space:nowrap;color:var(--accent)}
+.rpg-print figcaption span{font:735 clamp(17px,4cqw,29px)/1.12 Golos,sans-serif;text-wrap:pretty}
+.rpg-print ol{display:grid;list-style:none;padding:0;gap:0}
+.rpg-print li{display:flex;position:relative;align-items:baseline;justify-content:space-between;gap:6%;
+ font:570 clamp(16px,3.55cqw,29px)/1.12 Golos,sans-serif;border-top:1.6px solid var(--rule);padding:.56em .06em .56em 0;overflow-wrap:anywhere;isolation:isolate}
+.rpg-print li b{font:800 clamp(18px,4.35cqw,35px)/1 Golos,sans-serif;color:var(--accent);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rpg-print li i{display:block;position:absolute;inset:auto 0 0 0;background:var(--accent);height:4px;width:calc(var(--fill)*100%);transform-origin:left center}
+.rpg-print small,.rpg-locked,.rpg-wall output{font:570 clamp(14px,2.9cqw,21px)/1.3 Golos,sans-serif;text-wrap:pretty}
+.rpg-chips{display:flex;gap:7px;flex-wrap:wrap}
+.rpg-chips span{font:690 clamp(13px,2.7cqw,20px)/1.08 Golos,sans-serif;border:1.4px solid currentColor;border-radius:4em;padding:.39em .8em;white-space:nowrap}
+#slides .layout-busiest .rpg-print figcaption strong{text-transform:uppercase;transform:rotate(-4deg);margin:0 0 .11em;text-shadow:.035em .04em 0 var(--wash)}
+.layout-busiest .rpg-print li{padding-left:1.25em;letter-spacing:.01em}
+.layout-busiest .rpg-print li span{white-space:pre}
+.layout-busiest .rpg-print li:before{content:'';position:absolute;left:.12em;top:.94em;width:.6em;height:.6em;border-radius:50%;background:var(--accent)}
+.layout-busiest .rpg-print li i{left:1.25em;width:calc((100% - 1.25em)*var(--fill))}
+#slides .layout-terminal .rpg-print{background:#0d1226;color:#eef8ff;--accent:#8effcb;--rule:#edfaff43;box-shadow:8px 10px 0 #11132e40;
+ padding:clamp(16px,2.3vw,40px);gap:min(2svh,18px);border-radius:24px;border-top:36px solid #252b45}
+.layout-terminal .rpg-print:before{content:'';position:absolute;left:22px;top:-23px;width:10px;height:10px;border-radius:50%;background:#ff744e;box-shadow:17px 0 #ffda5c,34px 0 #60ffc9}
+.layout-terminal .rpg-print figcaption strong{font-size:min(16cqw,11svh)}
+.layout-terminal .rpg-print li span{font:650 clamp(14px,3.5cqw,27px)/1 ui-monospace,monospace}
+.layout-terminal .rpg-print li span:before{content:'$ ';color:var(--accent)}
+.layout-terminal .rpg-print li{padding-block:.48em;border:none}
+.layout-terminal .rpg-print li i{height:5px;background:repeating-linear-gradient(90deg,#86ffd1 0 12px,transparent 12px 15px)}
+.layout-terminal .rpg-chips span{border:none;background:#242949;color:#dde2ff;border-radius:6px}
+.layout-autopilot .rpg-print strong{font-size:min(48cqw,31svh,calc(157cqw / var(--n)));transform:skewX(-11deg);text-shadow:.015em .025em var(--stamp),.03em .05em var(--ink);margin-bottom:.11em}
+.layout-autopilot .rpg-print small{margin-bottom:-.6em}
+.layout-autopilot .rpg-print:before{content:'↗';position:absolute;right:5%;top:-5%;font:bold min(14cqw,10svh)/1 Golos,sans-serif;color:var(--ink);transform:rotate(15deg)}
+.layout-habits .rpg-print strong{font:900 min(35cqw,23svh,calc(139cqw / var(--n)))/.93 Unbounded,Golos,sans-serif;transform:rotate(3deg)}
+.layout-habits .rpg-print ol{grid-template-columns:1fr 1fr;gap:1em}
+.layout-habits .rpg-print li{display:grid;align-content:start;gap:10px}
+.layout-habits .rpg-print li b{order:-1;font-size:clamp(22px,6.7cqw,47px)}
+.layout-waiting .rpg-print{padding-top:2.8svh}
+.layout-waiting .rpg-print:before{content:'';position:absolute;width:60%;aspect-ratio:1;right:3%;top:-14%;border-radius:50%;z-index:-1;
+ background:repeating-conic-gradient(var(--accent) 0deg 1.7deg,transparent 1.7deg 6deg);
+ mask:radial-gradient(circle,#0000 52%,#000 53% 70%,transparent 71%);opacity:.28;transform-origin:center}
+.layout-waiting .rpg-print figcaption strong{letter-spacing:-.05em}
+.layout-artifacts .rpg-print figcaption{font-variant-numeric:tabular-nums;gap:0}
+.layout-artifacts .rpg-print figcaption :is(strong,span){font:900 min(21cqw,14svh,calc(132cqw / var(--n)))/1.03 Unbounded,Golos,sans-serif;letter-spacing:-.065em;white-space:nowrap}
+.layout-artifacts .rpg-print figcaption span{color:var(--ink)}
+.layout-artifacts .rpg-print li b{font-size:clamp(25px,6.8cqw,54px)}
+.layout-price .rpg-print{isolation:isolate;padding:4.7% 6%;--ink:#131329;--accent:#3133a2;color:#151629;--rule:#15162960}
+.layout-price .rpg-print:before{content:'';position:absolute;inset:0;z-index:-1;background:#fff8e9;transform:rotate(-1.5deg);
+ mask:linear-gradient(#000 0 0) center/calc(100% + 1px) calc(100% - 20px) no-repeat,conic-gradient(from 135deg at top,black 90deg,transparent 0) top/22px 11px repeat-x,conic-gradient(from -45deg at bottom,black 90deg,transparent 0) bottom/22px 11px repeat-x}
+.layout-price .rpg-print li{border-top-style:dashed;font:650 clamp(14px,3.1cqw,24px)/1.2 ui-monospace,monospace}
+.layout-price .rpg-print small{font-weight:690}
+.layout-price .rpg-print figcaption strong{font-size:min(21cqw,16svh,calc(136cqw / var(--n)))}
+.layout-toolkit .rpg-print figcaption{display:flex;align-items:center;gap:6%}
+.layout-toolkit .rpg-print figcaption strong{font-size:min(25cqw,20svh);transform:rotate(-8deg)}
+.layout-toolkit .rpg-print figcaption span{font-size:clamp(23px,6cqw,45px);max-width:12ch}
+.layout-toolkit .rpg-chips span{padding:.62em .96em;background:var(--ink);color:var(--bg);border:none;transform:rotate(-2.2deg)}
+.layout-toolkit .rpg-chips span:nth-child(even){transform:rotate(3deg);background:var(--accent)}
+/* Bold class-specific paper / ink pairs also drive the surrounding controls. */
+#slides [data-class=day-pair],.viewer[data-tone=day-pair]{--bg:#fff4db;--ink:#17203a;--accent:#ab3117;--wash:#ff7855}
+#slides [data-class=day-commander],.viewer[data-tone=day-commander]{--bg:#ff784d;--ink:#151431;--accent:#221767;--wash:#eaff76}
+#slides [data-class=night-tinkerer],.viewer[data-tone=night-tinkerer]{--bg:#111125;--ink:#f9f8ee;--accent:#d9ff68;--wash:#ff633b}
+#slides [data-class=night-architect],.viewer[data-tone=night-architect]{--bg:#243bdd;--ink:#fff8e9;--accent:#d6ff62;--wash:#fd91cd}
+
+
+
+
+
+
+
+
+
+
+
+
+#slides .layout-badges .scene{grid-template-columns:32% 64%;gap:4%}
+.rpg-wall{display:grid;gap:clamp(10px,1.75svh,23px)}
+.rpg-wall figcaption{display:flex;align-items:baseline;gap:1em;font-size:clamp(16px,3.3cqw,26px);font-weight:650}
+.rpg-wall figcaption strong{font:900 min(9cqw,9.3svh)/1 Unbounded,Golos,sans-serif;color:var(--accent);letter-spacing:-.055em}
+.rpg-board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(10px,2svh,26px) 7px;margin:0;padding:0;list-style:none}
+.rpg-medal{display:grid;width:100%;place-items:center;align-content:start;gap:5px}
+.rpg-medal span{display:grid;place-items:center;width:min(9.5cqw,8svh);aspect-ratio:1;border-radius:50%;font:900 min(3.2cqw,2.9svh)/1 Golos,sans-serif;
+ background:var(--accent);color:var(--bg);transform:rotate(-7deg);box-shadow:inset 0 0 0 3px var(--accent),inset 0 0 0 5px var(--bg)}
+.rpg-board li:nth-child(3n+1) span{border-radius:26%;transform:rotate(6deg);background:var(--ink);box-shadow:none}
+.rpg-board li:nth-child(3n+2) span{transform:rotate(8deg);clip-path:polygon(50% 0,95% 22%,95% 78%,50% 100%,5% 78%,5% 22%);box-shadow:none}
+.rpg-board .rpg-medal[data-unlocked="0"] span{background:none;color:var(--muted-color);border:2px dashed var(--rule);border-radius:50%;clip-path:none;box-shadow:none}
+.rpg-medal b{font:675 clamp(12px,1.95cqw,18px)/1.08 Golos,sans-serif;text-wrap:balance}
+.rpg-medal.chosen span,.rpg-medal:hover span{transform:scale(1.09)}
+.rpg-wall output{font-weight:750;color:var(--accent);min-height:2.5em}
+.rpg-locked{margin-top:-.6em;color:var(--muted-color)}
+@media(max-width:860px){
+ #slides .rpg .scene,#slides .layout-badges .scene{gap:clamp(17px,3.8svh,36px);max-width:550px}
+ #slides .rpg .headline{font-size:clamp(24px,min(7.7vw,4svh),40px)}
+ #slides .rpg .body{font-size:clamp(16px,4.25vw,19px)}
+ #slides .rpg .copy{gap:10px}
+ #slides .layout-badges .scene,#slides .layout-terminal .scene,#slides .layout-class.rpg .scene{gap:2svh}
+ .rpg-print{gap:clamp(9px,1.85svh,22px)}
+ .rpg-chips{gap:6px}
+ .rpg-chips span{font-size:12px}
+ .rpg-print li{padding-block:.47em}
+ .layout-price .rpg-print{padding:7% 6%}
+ .layout-price .rpg-print li{font-size:13px}
+ .layout-price .rpg-print li b{font-size:16px}
+ .rpg-wall{gap:10px}
+ .rpg-board{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 3px}
+ .rpg-medal b{font-size:clamp(10px,2.85vw,13px)}
+ .rpg-medal span{width:min(11cqw,5.1svh);font-size:min(4.5cqw,2svh)}
+ .rpg-wall output,.rpg-locked{font-size:13px}
+ .rpg-wall figcaption strong{font-size:9.5cqw}
+
+
+
+ .layout-habits .rpg-print ol{gap:7px}
+ #slides .layout-heatmap .signal-observation{align-self:stretch}
+}
+@media(min-width:861px) and (max-height:730px){
+ .rpg-print,.rpg-wall{gap:12px}
+ .rpg-board{row-gap:9px}
+ .rpg-medal span{width:6.4svh}
+ .rpg-medal b{font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .enhanced #slides .active .rpg-board li{animation:rise .37s calc(var(--j)*21ms) both}
+ .enhanced #slides .active .rpg-print li i{animation:rail-in .73s .17s both;transform-origin:left center}
+ .enhanced #slides .active .rpg-print figcaption{animation:boot .62s cubic-bezier(.15,.83,.3,1) both}
+ .enhanced #slides .active.layout-waiting .rpg-print:before{animation:rinse 1.42s cubic-bezier(.15,.83,.3,1) both}
+}
+
+.rpg .signal-visual{justify-items:stretch}
+.rpg-wall button[aria-label]{touch-action:manipulation}

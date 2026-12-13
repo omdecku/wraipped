@@ -5,6 +5,7 @@ from pathlib import Path
 from profile_discovery import inventory
 from share_metrics import Metrics, REWORK
 from stats_snapshot import FIELD, checksum
+from signal_metrics import SignalMetrics, resolve_timezone
 from coding_metrics import CodingMetrics, antigravity_files, ag_session, ag_user
 UTC = dt.timezone.utc
 
@@ -208,11 +209,23 @@ def main():
     p.add_argument('--exclude-home', type=Path, action='append', default=[], help='Exclude a profile root and nested profiles (repeatable)')
     p.add_argument('--no-defaults', action='store_true')
     p.add_argument('--evidence', action='store_true', help='Opt in to a local, redacted but potentially sensitive sample')
+    p.add_argument('--reviewed-claude-cost-report', type=Path, help='Explicitly authorized offline organization report; see CODING_SESSIONS.md')
+    p.add_argument('--cost-report-sha256', help='Independently reviewed SHA-256 of that file')
+    p.add_argument('--timezone', help='Opt in to SIGNAL local rhythm and native collector RPG views; use UTC, +05:00, or an available region/name IANA zone')
     from context_engine import Archive, options
     options(p)
     a = p.parse_args()
+    if (a.reviewed_claude_cost_report or a.cost_report_sha256) and (
+            not a.timezone or not a.reviewed_claude_cost_report or not a.cost_report_sha256 or a.explore):
+        p.error('Review and pin the same local report; requires a full --timezone run')
     if a.explore and not a.evidence:
         p.error('--explore requires --evidence')
+    signal = None
+    if a.timezone is not None:
+        try:
+            signal = SignalMetrics(a.year, resolve_timezone(a.timezone))
+        except ValueError as exc:
+            p.error(str(exc))
     archive = Archive() if a.evidence else None
 
     issues = collections.Counter()
@@ -222,7 +235,7 @@ def main():
     monthly, sources, roles, phrases = collections.Counter(), collections.Counter(), collections.Counter(), collections.Counter()
     language_counter = collections.Counter()
     metrics = Metrics()
-    coding = CodingMetrics(a.year)
+    coding = CodingMetrics(a.year, signal=signal is not None and not a.explore)
     samples = collections.defaultdict(list)
     correction_samples = collections.defaultdict(list)
     last_visible = {}
@@ -259,6 +272,8 @@ def main():
                     b=correction_samples[src];b.append((key,{'source':src,'session':hashlib.sha256(sid.encode()).hexdigest()[:12],'turn':rid,'date':stamp.date().isoformat(),'preceding_visible_assistant_excerpt':last_visible[(src,sid)],'user_excerpt':s[:480],'note':'Explicit revision cue, not verified mistake.'}));b.sort(key=lambda t:t[0]);del b[6:]
                 if a.evidence: last_visible.pop((src,sid),None)
                 metrics.add(src, sid, stamp, s)
+                if signal is not None:
+                    signal.add(src, stamp, sid, native=source != "export")
                 first = min(first, stamp) if first else stamp
                 last = max(last, stamp) if last else stamp
                 days.add(stamp.date().isoformat())
@@ -338,6 +353,16 @@ def main():
     }
 
     a.out.mkdir(parents=True, exist_ok=True)
+    if signal is not None:
+        out['signal'] = signal.result(coding.native, out)
+        if out['signal']['version']==2:
+            import atlas
+            extension=atlas.measure(signal,coding.native,out['signal'])
+            extension['receipt']=atlas.reviewed_cost(a.reviewed_claude_cost_report,a.cost_report_sha256,out['date_range'])
+            atlas.bind(out['signal'],extension,out['date_range'])
+            out['atlas']=extension
+        elif a.reviewed_claude_cost_report:
+            p.error('Cost reports need a native observation window')
     out[FIELD] = checksum(out)
     (a.out / 'stats.json').write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding='utf-8')
     if a.evidence:

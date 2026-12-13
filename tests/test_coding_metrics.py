@@ -11,17 +11,15 @@ class CollectorTest(unittest.TestCase):
     def test_share_meme_requires_separate_caption_and_local_template(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)
-            # The public package ships no third-party images. Use original
-            # abstract artwork as a JPEG stand-in only in this temporary test.
-            (p/'puppet.jpg').write_bytes((ROOT/'assets/signal-cover.jpg').read_bytes())
             photo=dict(template='puppet',captions=['Private joke'])
             cards=[dict(kind='text',layout='meme',meme=photo,kicker='Meme',title='Private scene'),
                    dict(kind='share',kicker='Final',title='Share')]
             public=dict(template='puppet',title='Public setup')
             story=dict(year=2026,coverage='Local',cards=cards,share=dict(title='Overview',meme=public))
+            (p/'puppet.jpg').write_bytes((ROOT/'assets/signal-field.jpg').read_bytes())
             def render():
                 (p/'story.json').write_text(json.dumps(story))
-                return subprocess.run([sys.executable,str(ROOT/'scripts/render.py'),str(p/'story.json'),str(p/'story.html'),'--memes-dir',str(p)],capture_output=True)
+                return subprocess.run([sys.executable,str(ROOT/'scripts/render.py'),str(p/'story.json'),str(p/'story.html'),'--memes-dir',tmp],capture_output=True)
             self.assertNotEqual(render().returncode,0)
             public['subtitle']='Public punchline'
             self.assertEqual(render().returncode,0)
@@ -46,12 +44,7 @@ class CollectorTest(unittest.TestCase):
                 self.assertIn(text,md)
 
     def test_external_template_offline(self):
-        # Resolve the sibling module even under isolated Python (-I).
-        import importlib.util
-        spec = importlib.util.spec_from_file_location('fetch_memes', ROOT/'scripts/fetch_memes.py')
-        helper = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(helper)
-        image_url = helper.image_url
+        from scripts.fetch_memes import image_url
         self.assertEqual(image_url('193910737'),'https://i.imgflip.com/37g6hd.jpg')
         for bad in ('../etc','123?x','https://example.com','-1',''):
             with self.assertRaises(ValueError):
@@ -63,7 +56,7 @@ class CollectorTest(unittest.TestCase):
             (p/'story.json').write_text(json.dumps(story))
             cmd=[sys.executable,str(ROOT/'scripts/render.py'),str(p/'story.json'),str(p/'story.html'),'--memes-dir',tmp]
             self.assertNotEqual(subprocess.run(cmd,capture_output=True).returncode,0)
-            (p/'imgflip_193910737.jpg').write_bytes((ROOT/'assets/signal-cover.jpg').read_bytes())
+            (p/'imgflip_193910737.jpg').write_bytes((ROOT/'assets/signal-field.jpg').read_bytes())
             subprocess.run(cmd,check=True,capture_output=True)
             for ext in ('md','html'):
                 content=(p/('story.'+ext)).read_text(encoding='utf8')

@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 import hashlib, json, re
 from profile_discovery import transcripts
+from signal_native import MODELS, SignalNative
 
 
 def ident(*parts):
@@ -22,15 +23,18 @@ def ag_user(s):
     return '\n'.join(x.strip() for x in matches) if matches else s
 
 class CodingMetrics:
-    def __init__(self,year):
+    def __init__(self,year,*,signal=False):
+        self.native = None
+        if signal:
+            self.native = SignalNative(year)
         self.year=year; self.events={}; self.usage={}; self.issues=Counter(); self.models=defaultdict(set); self.projects=defaultdict(set); self.observed=defaultdict(set); self.pending={}
     def record(self,src,sid,stamp,kind,key,name=None):
         if stamp and stamp.year==self.year:
             self.events[(src,sid,kind,str(key))]=name
             self.observed[src].add(kind)
     def model(self,src,sid,stamp,model):
-        if stamp and stamp.year==self.year and isinstance(model,str) and model and model not in ('<synthetic>','unknown'):
-            self.models[src].add(model[:100])
+        if stamp and stamp.year==self.year and isinstance(model,str) and model in MODELS:
+            self.models[src].add(model)
     def project(self,src,stamp,cwd):
         if stamp and stamp.year==self.year and isinstance(cwd,str) and cwd:
             self.projects[src].add(ident(cwd.replace('\\','/').rstrip('/')))
@@ -49,6 +53,7 @@ class CodingMetrics:
                     if src=='claude':
                         if r.get('isSidechain') or r.get('isMeta'):continue
                         sid=str(r.get('sessionId') or sid); k=r.get('uuid') or ident(r.get('timestamp'),kind,i)
+                        if self.native is not None: self.native.feed(src,sid,t,r,p)
                         self.project(src,t,r.get('cwd'))
                         m=r.get('message') or {}; content=m.get('content') if isinstance(m,dict) else None
                         if kind=='assistant' and isinstance(m,dict):
@@ -70,8 +75,13 @@ class CodingMetrics:
                     elif src=='codex':
                         et=p.get('type')
                         if kind=='session_meta':
-                            sid=str(p.get('id') or sid); cwd=p.get('cwd'); source=p.get('source');sub=bool(p.get('parent_thread_id')) or (isinstance(source,dict) and ('subagent' in source or 'sub_agent' in source));continue
+                            sid=str(p.get('id') or sid); cwd=p.get('cwd'); source=p.get('source');sub=bool(p.get('parent_thread_id')) or (isinstance(source,dict) and ('subagent' in source or 'sub_agent' in source))
+                            if self.native is not None:
+                                if sub: self.native.child(t,sid,p)
+                                else: self.native.feed(src,sid,t,r,p)
+                            continue
                         if sub:continue
+                        if self.native is not None: self.native.feed(src,sid,t,r,p)
                         if kind=='turn_context':
                             cwd=p.get('cwd') or cwd; model=p.get('model') or model;self.model(src,sid,t,model)
                         self.project(src,t,cwd)
@@ -91,7 +101,8 @@ class CodingMetrics:
                                 else:self.issues['codex_initial_baseline_excluded']+=1
                                 previous=v;prior_time=t
                     elif src=='antigravity':
-                        # Only documented explicit user/model records; no reasoning or tool parameters.
+                        if self.native is not None: self.native.feed(src,sid,t,r,p)
+                        # Legacy counters use explicit model records only.
                         if kind=='PLANNER_RESPONSE' and r.get('source')=='MODEL':
                             self.model(src,sid,t,r.get('model'))
                             tc=r.get('tool_calls'); step=r.get('step_index')
@@ -119,7 +130,15 @@ class CodingMetrics:
                 cat='shell' if name in ('Bash','exec_command','run_command','shell_command') else 'edit' if name in ('Edit','Write','apply_patch','MultiEdit','replace_file_content','write_to_file') else 'read' if name in ('Read','Grep','Glob','read_file','view_file','grep_search') else 'MCP' if isinstance(name,str) and name.startswith('mcp__') else 'other'
                 tools[src][cat]+=1
         usage=defaultdict(Counter)
+        if self.native is not None:
+            self.native.input_by_session.clear()
         for (src,sid,key),v in self.usage.items():
+            if self.native is not None:
+                # The RPG uses only sessions with visible human turns. Retain the
+                # existing provider-wide totals unchanged, even for orphan telemetry.
+                amount = v[0] + (v[3] if src == 'claude' else 0)
+                if amount <= (2**53 - 1 if src == 'codex' else 10_000_000):
+                    self.native.input_by_session[src, sid] += amount
             if src=='claude':
                 for k,n in zip(('fresh_input','output','cache_write','cache_read'),v):usage[src][k]+=n
                 usage[src]['observed_token_volume']+=sum(v);usage[src]['messages_with_usage']+=1

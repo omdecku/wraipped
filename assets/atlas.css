@@ -1,0 +1,137 @@
+/* Atlas | actual dates, sample-of-days print, time and patch separation. */
+#slides .cover .headline{max-width:28ch;text-wrap:balance}
+.measure-days .month-raster i.q0{background:#48377c;color:#e5ddff}
+.measure-days .month-raster i.q1{background:#7552a7;color:#fff4fb}
+.measure-days .month-raster i.q2{background:#c78dcb;color:#261240}
+.measure-days .month-raster i.q3{background:#ff9abe;color:#310c32}
+.measure-days .month-raster i.q4{background:#ffc69b;color:#380e28}
+.measure-days .month-raster i.q5{background:#fff49e;color:#321134}
+.measure-days .month-raster i.picked{outline:2px solid #fffbd4;outline-offset:1px;z-index:1}
+.measure-days .month-raster:not(:first-child) i{font-variant-numeric:tabular-nums}
+.measure-days .month-raster{cursor:default}
+.measure-days .month-raster strong{color:var(--ink)}
+#slides .layout-heatmap:has(.measure-days) .headline{max-width:14ch;letter-spacing:-.05em}
+@media(min-width:861px){
+ .measure-days .month-quilt{grid-template-columns:repeat(var(--months),minmax(0,1fr));max-width:100%}
+ #slides .layout-heatmap:has(.measure-days) .copy{grid-template-columns:.94fr 1.06fr;gap:12px 4%}
+ #slides .layout-heatmap:has(.measure-days) .copy .story-heading{grid-row:1/3;align-self:center}
+ #slides .layout-heatmap:has(.measure-days) .headline{font-size:clamp(35px,min(5.8vw,9.5svh),94px)}
+}
+#slides .layout-busiest .headline{transform:rotate(-3deg);transform-origin:left center}
+#slides .layout-busiest .rpg-print figcaption strong{font:900 min(32cqw,20svh)/.95 Unbounded,Golos,sans-serif;transform:skewX(-10deg);color:var(--accent);text-shadow:.032em .04em 0 var(--stamp),.05em .07em 0 var(--ink)}
+.day-spectrum{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:9px;font:650 clamp(13px,3cqw,21px)/1.2 Golos,sans-serif}
+.day-spectrum b{text-align:center}
+.day-spectrum>div{grid-column:1/-1;display:flex;gap:1.3%;height:min(22cqw,15svh);align-items:end;border-bottom:1px solid var(--ink)}
+.day-spectrum i{display:block;flex:1;background:var(--ink);height:var(--v);transform-origin:bottom;opacity:.82;border-radius:4cqw 4cqw 0 0}
+.day-spectrum i.record{background:var(--accent);opacity:1;box-shadow:0 0 2cqw color-mix(in srgb,var(--accent) 25%,transparent)}
+#slides .layout-terminal .rpg-chips span{white-space:normal;line-height:1.2}
+#slides .layout-price .rpg-print .rpg-chips{justify-content:space-between;color:#32255a}
+#slides .layout-price .rpg-print .rpg-chips span{border:none;font-variant-numeric:tabular-nums;padding:.2em 0}
+#slides .layout-price .rpg-print li i{height:3px;opacity:.72}
+#slides .layout-price .rpg-print figcaption strong{font-size:min(18cqw,15svh,calc(135cqw / var(--n)))}
+#slides .layout-waiting .rpg-print strong{font-size:min(15cqw,15svh,calc(149cqw / var(--n)))}
+.union-track,.diff-track{background:var(--stamp);height:clamp(16px,3.8cqw,31px);border-radius:1em;overflow:hidden}
+.union-track{background:repeating-linear-gradient(130deg,var(--ink) 0 4px,transparent 4px 7px)}
+.union-track i,.diff-track i{height:100%;display:block;background:var(--accent);transform-origin:left}
+#slides .layout-artifacts .rpg-print figcaption span{color:var(--ink);font-size:min(14cqw,11svh,calc(126cqw / var(--n)))}
+.diff-track{background:var(--ink);mask:repeating-linear-gradient(90deg,black 0 1.2%,transparent 1.2% 1.6%)}
+#slides .layout-artifacts .rpg-print figcaption{gap:2.6cqw}
+@media(max-width:860px){
+ #slides .layout-heatmap:has(.measure-days) .headline{max-width:none}
+ #slides .layout-busiest .rpg-print{gap:12px}
+ #slides .layout-terminal .scene{gap:13px}
+ #slides .layout-terminal .rpg-print{padding:15px 20px;gap:8px}
+ #slides .layout-terminal .rpg-print li{padding-block:.42em}
+ #slides .layout-terminal .rpg-print figcaption{gap:3px}
+ #slides .layout-price .rpg-print{padding:6%}
+}
+@media(max-width:380px) and (max-height:730px){
+ #slides .layout-terminal .rpg-print li{padding-block:.32em}
+ #slides .layout-terminal .rpg-print li i{height:3px}
+ #slides .layout-terminal .rpg-print{padding:9px 16px}
+ #slides .layout-terminal .rpg-print figcaption strong{font-size:12cqw}
+ #slides .layout-terminal .rpg-chips span{font-size:12px}
+ #slides .slide:is(.layout-terminal,.layout-price,.layout-waiting,.layout-busiest,.layout-artifacts) .scene{gap:11px}
+ #slides .slide:is(.layout-terminal,.layout-price,.layout-waiting,.layout-busiest,.layout-artifacts) .copy{gap:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .enhanced #slides .active .day-spectrum i{animation:atlas-up .5s calc(.09s + .029s*var(--j)) cubic-bezier(.15,.83,.3,1) both}
+ .enhanced #slides .active :is(.union-track,.diff-track) i{animation:atlas-draw .74s .13s ease-out both}
+}
+@keyframes atlas-up{from{transform:scaleY(0)}}
+@keyframes atlas-draw{from{transform:scaleX(0)}}
+.enhanced .slide.share .studio-wing canvas{transform:perspective(1100px) rotateY(calc(var(--dir)*-40deg)) scaleX(.8)}
+.studio-wing{opacity:.83}
+
+/* Crop the two halves of a square source, not a viewport-clamped thumbnail. */
+#slides .slide .reactions .meme-photo{width:200%;max-width:none;height:auto;max-height:none;object-fit:fill}
+#slides .slide .detail-part p{white-space:pre-line}
+/* Inline verified skill ranking beside the story meme, always visible without a click. */
+#slides .skill-recap{display:grid;gap:10px;width:min(100%,46ch);margin-top:.25em;padding-top:.85em;border-top:1.5px solid var(--rule)}
+#slides .skill-recap-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:.35em .65em;margin:0}
+#slides .skill-recap-head strong{font:900 clamp(24px,2.5vw,38px)/1 Unbounded,Golos,sans-serif;color:var(--accent);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+#slides .skill-recap-head span{font:620 clamp(13px,1.08vw,17px)/1.25 Golos,sans-serif;opacity:.88}
+#slides .skill-recap-list{display:grid;list-style:none;margin:0;padding:0;gap:0}
+#slides .skill-recap-list li{display:grid;grid-template-columns:1.45em minmax(0,1fr) auto;align-items:baseline;gap:0 10px;position:relative;padding:.46em 0 .54em;border-top:1px solid var(--rule)}
+#slides .skill-recap-list li:first-child{border-top:none;padding-top:.15em}
+#slides .skill-recap-list em{font:750 clamp(12px,1vw,15px)/1 Golos,sans-serif;font-style:normal;opacity:.62;font-variant-numeric:tabular-nums}
+#slides .skill-recap-list span{font:640 clamp(14px,1.25vw,20px)/1.18 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+#slides .skill-recap-list b{font:800 clamp(15px,1.35vw,22px)/1 Golos,sans-serif;color:var(--accent);white-space:nowrap;font-variant-numeric:tabular-nums}
+#slides .skill-recap-list i{display:block;position:absolute;inset:auto 0 0 0;height:3px;width:calc(var(--fill)*100%);background:var(--accent);opacity:.85;transform-origin:left center;border-radius:2px}
+@media(prefers-reduced-motion:no-preference){
+ .enhanced #slides .active .skill-recap-list li{animation:rise .36s calc(.1s + var(--j)*55ms) both}
+ .enhanced #slides .active .skill-recap-list li i{animation:atlas-draw .64s calc(.18s + var(--j)*55ms) cubic-bezier(.15,.83,.3,1) both}
+}
+@media(min-width:861px) and (max-height:740px){
+ #slides .has-skill-recap .copy{gap:10px}
+ #slides .skill-recap{gap:6px;padding-top:.6em}
+ #slides .skill-recap-list li{padding:.34em 0 .42em}
+}
+@media(max-width:860px){
+ #slides .has-skill-recap .scene{gap:14px}
+ #slides .has-skill-recap .copy{gap:8px}
+ #slides .skill-recap{width:100%;gap:6px;margin-top:.1em;padding-top:.6em}
+ #slides .skill-recap-head strong{font-size:clamp(20px,6vw,28px)}
+ #slides .skill-recap-head span{font-size:clamp(12px,3.3vw,15px)}
+ #slides .skill-recap-list li{padding:.34em 0 .4em;gap:0 8px}
+ #slides .skill-recap-list span{font-size:clamp(13px,3.6vw,16px)}
+ #slides .skill-recap-list b{font-size:clamp(13px,3.7vw,17px)}
+ #slides .skill-recap-list i{height:2.5px}
+}
+@media(max-width:380px) and (max-height:740px){
+ #slides .has-skill-recap .headline{font-size:22px;line-height:1.08}
+ #slides .has-skill-recap .body{font-size:14px;line-height:1.25}
+ #slides .skill-recap{gap:4px;padding-top:.45em}
+ #slides .skill-recap-list li{padding:.26em 0 .32em}
+ #slides .skill-recap-list span,#slides .skill-recap-list b{font-size:12.5px}
+}
+/* Open inline detail on the opening cycle slide so short prompts & tracklist are never missed. */
+#slides .inline-detail{display:grid;gap:8px;width:min(100%,50ch);margin-top:.15em;padding-top:.75em;border-top:1.5px solid var(--rule)}
+#slides .inline-detail-head{margin:0;font:800 clamp(14px,1.25vw,20px)/1.15 Unbounded,Golos,sans-serif;color:var(--accent);letter-spacing:-.02em}
+#slides .inline-detail .detail-content{display:grid;gap:6px;padding:0;border:none}
+#slides .inline-detail .detail-part{display:grid;gap:1px;padding:.32em 0;border-top:1px solid color-mix(in srgb,var(--ink) 16%,transparent)}
+#slides .inline-detail .detail-part:first-child{border-top:none;padding-top:0}
+#slides .inline-detail .detail-part h2{margin:0;font:750 clamp(13px,1.1vw,17px)/1.2 Golos,sans-serif;color:var(--ink)}
+#slides .inline-detail .detail-part p{margin:0;font:520 clamp(12.5px,1.02vw,16px)/1.28 Golos,sans-serif;opacity:.82}
+#slides .layout-cycle:has(.inline-detail) .copy{gap:10px}
+@media(min-width:861px) and (max-height:780px){
+ #slides .layout-cycle:has(.inline-detail) .metric-value{font-size:clamp(54px,8.5svh,98px)}
+ #slides .layout-cycle:has(.inline-detail) .headline{font-size:clamp(22px,3.2svh,36px)}
+ #slides .inline-detail{gap:5px;padding-top:.5em}
+ #slides .inline-detail .detail-content{gap:3px}
+ #slides .inline-detail .detail-part{padding:.22em 0}
+}
+@media(max-width:860px){
+ #slides .inline-detail{width:100%;gap:6px;padding-top:.55em}
+ #slides .inline-detail-head{font-size:clamp(13px,3.8vw,16px)}
+ #slides .inline-detail .detail-part h2{font-size:clamp(13px,3.6vw,15px)}
+ #slides .inline-detail .detail-part p{font-size:clamp(12px,3.3vw,14px)}
+}
+@media(max-width:350px) and (max-height:730px){
+ #slides .slide.layout-eras .copy{gap:4px;max-width:100%;width:100%}
+ #slides .slide.layout-eras .copy summary{font-size:15px;min-height:44px;padding-block:4px}
+ #slides .slide.layout-eras .scene{gap:7px}
+ #slides .slide.layout-eras .era-track li:not(:last-child){padding-bottom:5px}
+ #slides .slide.layout-eras .era-description{padding-top:0}
+ #slides .slide.layout-waiting .headline{font-size:21px}
+}

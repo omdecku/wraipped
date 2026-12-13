@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420">
+ <defs>
+  <linearGradient id="face" x2="95%" y2="35%">
+   <stop stop-color="#5331ce"/><stop offset=".18" stop-color="#f4adff"/><stop offset=".32" stop-color="#fff4ff"/><stop offset=".45" stop-color="#bd95ff"/><stop offset=".79" stop-color="#6e42f2"/><stop offset="1" stop-color="#25129d"/>
+  </linearGradient>
+  <linearGradient id="edge" x2="20%" y2="100%">
+   <stop stop-color="#efe4ff"/><stop offset=".22" stop-color="#8862ff"/><stop offset=".66" stop-color="#321484"/><stop offset="1" stop-color="#ae7aff"/>
+  </linearGradient>
+  <pattern id="ribs" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(29)">
+   <path stroke="#120537" stroke-width="2" d="M1 0V6"/>
+  </pattern>
+  <g id="wing">
+   <path fill="url(#edge)" d="M108 8L500 171L532 210H368L155 84Z"/>
+   <path fill="url(#ribs)" d="M108 8L500 171L532 210H368L155 84Z"/>
+   <path fill="url(#face)" d="M108 8L562 192L425 184L196 103Z"/>
+   <path fill="#f3deff" d="M108 8L562 192L244 68Z"/>
+   <path fill="url(#edge)" d="M196 103L425 184L373 183Z"/>
+   <path fill="url(#face)" d="M32 89L247 171L145 155Z"/>
+   <path fill="#c6a9ff" d="M205 17L598 179L367 76Z"/>
+  </g>
+ </defs>
+ <use href="#wing"/>
+ <use href="#wing" transform="translate(-65 420) scale(1 -1)"/>
+ <path fill="url(#face)" d="M333 365L552 264H632L593 301Z"/>
+ <path fill="#5324bb" d="M333 365L593 301L577 313Z"/>
+</svg>

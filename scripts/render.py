@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """Render a portable, offline story; static content works without JavaScript."""
-import argparse, html, json, re, base64
+import crest
+import argparse, html, json, re, base64, sys
 from pathlib import Path
+from meme_review import verified_meme_count
+from edition_art import woff, plate_markup, bind_prints
 from stats_snapshot import verified_stats
+from rhythm import bind_comparison, comparison_scene, comparison_markdown, check_pacing, color_direction
+from signal_views import SCENES, bind_signal, signal_scene, signal_markdown
+from atlas_views import skill_recap_markup, skill_recap_markdown
 
 E=html.escape
 
@@ -10,6 +16,8 @@ CATALOG=json.loads((Path(__file__).resolve().parents[1]/'assets/memes.json').rea
 
 def meme_entry(meme):
     key = meme['template']
+    if key == 'signal_spin':
+        return {'name': 'Spin Cycle · WRAIPPED', 'url': '', 'mode': 'comic'}
     if key in CATALOG:
         return CATALOG[key]
     match = re.fullmatch(r'imgflip_([1-9][0-9]{0,9})', key)
@@ -21,7 +29,11 @@ def meme_entry(meme):
 
 def meme_markup(c, meme_dir, online):
     m=c['meme']; key=m['template']; entry=meme_entry(m); mode=entry['mode']; captions=m['captions']; src=''
-    f=meme_dir/(key+'.jpg') if meme_dir else None
+    if key == 'signal_spin':
+        # Fixed, original artwork. No supplied SVG or rendered caption may enter the public canvas.
+        art=(Path(__file__).resolve().parents[1]/'assets/signal-spin.svg').read_bytes()
+        src='data:image/svg+xml;base64,'+base64.b64encode(art).decode('ascii')
+    f=meme_dir/(key+'.jpg') if meme_dir and key != 'signal_spin' else None
     if key in CATALOG and (not f or not f.is_file()):
         f=Path(__file__).resolve().parents[1]/'assets/memes'/(key+'.jpg')
     if f and f.is_file():
@@ -49,6 +61,8 @@ def details_markup(c):
     if not d: return ''
     mode=d.get('mode','receipt')
     sections=''.join(f'<section class="detail-part" style="--step:{j}"><h2>{E(x["title"])}</h2><p>{E(x["text"])}</p></section>' for j,x in enumerate(d['sections']))
+    if c.get('layout')=='cycle' and mode!='reveal':
+        return f'<aside class="inline-detail"><p class="inline-detail-head">{E(d["label"])}</p><div class="detail-content">{sections}</div></aside>'
     return f'<details class="deep-dive dive-{mode}"><summary><span class="dive-icon" aria-hidden="true">{"?" if mode=="reveal" else "↳" if mode=="receipt" else "!"}</span><span>{E(d["label"])}</span><span class="dive-plus" aria-hidden="true">+</span></summary><div class="detail-content">{sections}</div></details>'
 
 def activity_data(stats, year, ru):
@@ -68,6 +82,21 @@ def activity_data(stats, year, ru):
             set(months) <= set(keys) and months.get(keys[0]) and months.get(keys[-1]) and
             all(type(v) is int and v >= 0 for v in months.values()) and sum(months.values()) == total):
         raise ValueError('Inconsistent activity aggregates')
+    return activity_presentation(start, end, months, total, active, sessions, ru,
+                                 bool(stats.get('synthetic_demo')))
+
+
+def activity_presentation(start, end, months, total, active, sessions, ru, sample=False):
+    """Display layer shared with explicitly pinned, aggregate-only reprints."""
+    import calendar
+    from fractions import Fraction
+    year = start.year
+    keys = [f'{year}-{m:02}' for m in range(start.month, end.month + 1)]
+    if not (end.year == year and start <= end and sum(months.values())==total and total>0
+            and all(type(v) is int and v>=0 for v in months.values())
+            and set(months)<=set(keys) and 0<active<=min(total,(end-start).days+1)
+            and 0<sessions<=total):
+        raise ValueError('Unusable publication totals')
     def decimal(n,d):
         # Round to nearest tenth (half up), including values like 603 / 12.
         q = (20*n+d)//(2*d)
@@ -94,7 +123,7 @@ def activity_data(stats, year, ru):
                 share=f'{top[0].capitalize()} · {decimal(top[1]*100,total)}% '+('всех сообщений' if ru else 'of all messages'),
                 modes=['За месяц','В день'] if ru else ['Monthly','Per day'],
                 note='Среднее за календарный день в указанном периоде' if ru else 'Average per calendar day in the date range',
-                demo=('Демо · Синтетические данные' if ru else 'Demo · Synthetic data') if stats.get('synthetic_demo') else '')
+                demo=('Демо · Синтетические данные' if ru else 'Demo · Synthetic data') if sample else '')
 
 
 def activity_scene(card, title, body):
@@ -112,7 +141,7 @@ def activity_scene(card, title, body):
     right=(f'<figure class="pulse-chart" data-mode="0"><figcaption>{a["range"]}<noscript><br>{static_label}</noscript></figcaption>'
            f'<div class="pulse-tools"><div>{controls}</div><span>{a["share"]}</span></div>'
            f'<ol class="pulse-series{" long-series" if len(chart)>6 else ""}" aria-live="polite">{"".join(chart)}</ol>'
-           f'<p class="pulse-note">{a["note"]}</p><small>{a["demo"]}</small></figure>')
+           f'<small>{a["demo"]}</small></figure>')
     return left+right
 
 
@@ -165,7 +194,10 @@ def ranking(items, layout):
 def artwork(kind, layout, card):
     if card.get('meme'):
         return ''
+    if card.get('_meadow') and kind in ('text','quote'):
+        return 'meadow'
     if kind=='metric':
+        if layout=='cycle': return 'cycle'
         return 'monitor' if layout!='zero' and len(str(card.get('metric','')))<=9 else ''
     if kind=='quote':
         return 'phone' if layout=='prompt' else 'door'
@@ -174,7 +206,7 @@ def artwork(kind, layout, card):
     if kind=='text':
         if layout=='poster':
             return {'?':'pointer','AI':'paper'}.get(str(card.get('symbol')), 'eye')
-        return {'persona':'wizard','forecast':'eye'}.get(layout,'')
+        return {'persona':'wizard','forecast':'eye','cycle':'cycle','achievement':'phone'}.get(layout,'')
     return ''
 
 
@@ -190,14 +222,18 @@ def story_body(card):
     return f'<p class="body reveal">{E(body)}</p>'
 
 
-def slide(c,i,year,n,share=None,meme_dir=None,online=False,monitor=False):
-    k=c['kind']; layout=c.get('layout',''); layout=layout if layout in {'timeline','eras','duel','awards','persona','meme','poster','forecast','tracks','obsessions','achievement'} else ''; theme=i%6
+def slide(c,i,year,n,share=None,meme_dir=None,online=False,monitor=False,ru=False):
+    k=c['kind']; layout=c.get('layout',''); layout=layout if layout in {'timeline','eras','duel','awards','persona','meme','poster','forecast','tracks','obsessions','achievement','quiz','cycle'} else ''; theme=i%6
     afterglow=c.get('visual')=='afterglow'
     rubric=f'<p class="story-rubric">{E(c["rubric"])}</p>' if c.get('rubric') else ''
     headline=f'<h1 class="headline reveal">{E(c["title"])}</h1>'
     title=(f'<h1 class="share-page-title">{E(c["title"])}</h1>' if k=='share' else
            f'<div class="story-heading">{rubric}{headline}</div>' if rubric else headline)
     body=story_body(c)
+    if '_comparison' in c:
+        return comparison_scene(c['_comparison'],i,c['kicker'],title,body,details_markup(c),ru)
+    if '_signal' in c:
+        return signal_scene(c,year,i,title,body,details_markup(c),ru)
     if '_activity' in c:
         scene=activity_scene(c,title,body)
         return f'<section class="slide rank layout-activity theme-{theme}" data-index="{i}" aria-label="{E(c["kicker"])}"><div class="scene">{scene}</div></section>'
@@ -209,7 +245,7 @@ def slide(c,i,year,n,share=None,meme_dir=None,online=False,monitor=False):
                          f'<p>{E(str(it.get("value","")))}</p></li>' for j,it in enumerate(entries))
             return (f'<section class="slide collection art-{picture} theme-{theme}" data-index="{i}" aria-label="{E(c["kicker"])}">'
                     f'<div class="scene"><div class="copy">{title}{body}<ul>{rows}</ul>{details_markup(c)}</div>'
-                    '<div class="plate" aria-hidden="true"></div></div></section>')
+                    f'{plate_markup(picture)}</div></section>')
     if k=='cover':
         art=f'<div class="cover-art"><b>{year}</b><span>WR<span class="ai-in-word">AI</span>PPED.</span></div>'
     elif c.get('meme'):
@@ -249,17 +285,24 @@ def slide(c,i,year,n,share=None,meme_dir=None,online=False,monitor=False):
         picture=''
         layout={'streak_days':'streak','quick_source_switches':'switches','one_word_prompts':'word'}.get(c.get('metric_id'),'number')
     if picture:
-        plate='<div class="plate" aria-hidden="true"></div>'
-        if k=='metric':
-            size=min(23,100/max(1,len(metric)))
-            art=f'<div class="plate"><div class="metric-value" style="font-size:{size:.2f}cqw">{E(metric)}</div></div>'
+        plate=plate_markup(picture)
+        if k=='metric' and picture=='cycle':
+            hero=f'<div class="cycle-reading"><div class="metric-value" style="--digits:{len(metric)}">{E(metric)}</div></div>'
+            title=title.replace(headline,hero+headline)
+            art=plate
+        elif k=='metric':
+            size=min(21,104/max(1,len(metric)))
+            art=plate_markup(picture,f'<div class="metric-value" style="font-size:{size:.2f}cqw">{E(metric)}</div>')
         elif k!='rank':
             art=plate
     controls='<div class="share-controls" id="shareControls"></div>' if k=='share' else ''
     density=' long' if len(c['title'])>66 else ''
     if c.get('meme') and layout!='meme':
         density+=' inline-meme'
-    copy=f'<div class="copy">{title}{controls}{body}{details_markup(c)}</div>'
+    recap=skill_recap_markup(c.get('_skill_recap'))
+    if recap:
+        density+=' has-skill-recap'
+    copy=f'<div class="copy">{title}{controls}{body}{recap}{details_markup(c)}</div>'
     if picture and k=='rank':
         copy=f'<div class="editorial">{plate}{copy}</div>'
     visual=f'<div class="visual">{art}</div>' if art else ''
@@ -291,14 +334,26 @@ def markdown_story(data):
                 if poster.get('subtitle'):
                     lines.append(plain(poster['subtitle']))
                 if poster is share.get('meme'):
+                    if poster.get('cleared') is not True:
+                        lines.append('Только черновик, не для экспорта.' if data.get('language')=='ru' else 'Private draft only; not exported.')
                     ref=meme_entry(poster)
-                    lines.append(f"[{plain(ref['name'])}]({ref['url']})")
+                    lines.append(f"[{plain(ref['name'])}]({ref['url']})" if ref['url'] else plain(ref['name']))
                 else:
                     lines.append('\n'.join(f"- {plain(row['label'])} — **{plain(row['value'])}**" for row in poster.get('metrics',[])))
+            if share.get('signal'):
+                lines.append('Archetype: **' + plain(share['signal'].get('archetype') or share['signal']['class_name']) + '**')
+                lines.append(('Редкость: ' if data.get('language')=='ru' else 'Rarity: ') + share['signal']['rarity'].title())
+            if share.get('echo'):
+                position=next(j for j,c in enumerate(data['cards'],1) if c.get('meme',{}).get('template')==share['echo'])
+                lines.append(('Графический ремикс мема из главы ' if data.get('language')=='ru' else 'Meme redraw from chapter ')+f'{position:02} · '+plain(share['echo']))
             for field in ('scope','caption'):
                 if share.get(field):
                     lines.append(plain(share[field]))
-        if card.get('_activity'):
+        if card.get('_comparison'):
+            lines += comparison_markdown(card['_comparison'],data.get('language')=='ru')
+        elif card.get('_signal'):
+            lines += signal_markdown(card,data['year'],data.get('language')=='ru')
+        elif card.get('_activity'):
             a=card['_activity']
             lines += [a['range']+' · **'+a['total']+'**', a['share'],
                       '\n'.join(f'- {v} · {label}' for v,label in a['metrics']),
@@ -313,8 +368,10 @@ def markdown_story(data):
         if card.get('meme'):
             meme = card['meme']
             ref=meme_entry(meme)
-            lines.append(f"[{plain(ref['name'])}]({ref['url']})")
+            lines.append(f"[{plain(ref['name'])}]({ref['url']})" if ref['url'] else plain(ref['name']))
             lines.append('\n'.join('> '+plain(t) for t in meme['captions']))
+        if card.get('_skill_recap'):
+            lines += skill_recap_markdown(card['_skill_recap'])
         for section in card.get('detail',{}).get('sections',[]):
             lines.extend(['### '+plain(section['title']), plain(section['text'])])
         if card.get('tag'):
@@ -323,8 +380,117 @@ def markdown_story(data):
     return '\n\n'.join(lines)+'\n'
 
 
+def project_share(share):
+    """Separate public schema; never forward editorial extras or the stats snapshot."""
+    def fields(obj, names):
+        return {key: obj[key] for key in names if key in obj}
+
+    def approval(obj):
+        for k in ('title','subtitle','caption','scope','label','archetype'):
+            if k not in obj:
+                continue
+            value = obj[k]
+            if not isinstance(value, str) or re.search(
+                    r'(?i)(?:[A-Z]:[\\/]|/(?:Users|home)/|[\w.+-]+@[\w.-]+\.[a-z]{2,}|'
+                    r'\b(?:sk-[\w-]{12,}|gh[pousr]_[\w]{15,}|Bearer\s+[\w.\-]{12,}|\d{7,12}:[\w-]{30,}))', value):
+                raise ValueError('Unsafe public field; review the independent share copy')
+
+    def poster(obj):
+        approval(obj)
+        for metric in obj.get('metrics', []):
+            approval(metric)
+        row = fields(obj, ('title', 'subtitle'))
+        if 'metrics' in obj:
+            row['metrics'] = [fields(r, ('metric_id', 'label', 'value')) for r in obj['metrics']]
+        return row
+
+    result = poster(share)
+    result.update(fields(share, ('caption', 'sample', 'scope', 'collectibles')))
+    if 'signal' in share:
+        approval(share['signal'])
+        result['signal']=crest.validate_projected(share['signal'])
+    if share.get('echo') in crest.ECHO_ORDER:
+        result['echo']=share['echo']
+    if share.get('moments'):
+        result['moments'] = poster(share['moments'])
+    if share.get('meme'):
+        approval(share['meme'])
+        result['meme'] = fields(share['meme'], ('template', 'name', 'title', 'subtitle', 'cleared'))
+    return result
+
+
+def player_payload(story):
+    # Text lives in static markup. The enhanced player only needs these fields.
+    result = {k: story[k] for k in ('year', 'language', 'share') if k in story}
+    if 'ui' in story:
+        keys = ('next','again','prev','pause','play','menu','close','sources','download','copy',
+                'post','share','copied','saved','noShare','caption','fail','sharePageTitle')
+        result['ui'] = {k: v for k,v in story['ui'].items() if k in keys and isinstance(v,str)}
+    if 'meme' in result.get('share',{}):
+        result['share'] = dict(result['share'])
+        if result['share']['meme'].get('cleared') is True:
+            result['share']['meme'] = {k:v for k,v in result['share']['meme'].items() if k != 'name'}
+        else:
+            result['share'].pop('meme')
+    result['cards'] = []
+    for c in story['cards']:
+        row = {k: c[k] for k in ('kind', 'kicker', 'title', 'body', 'insights', 'layout',
+                                  'metric_id', 'metric', 'rubric', 'visual') if k in c}
+        if 'items' in c:
+            row['items'] = [{k: entry[k] for k in ('label', 'value') if k in entry}
+                            for entry in c['items']]
+        if c.get('detail'):
+            row['detail'] = {'mode': c['detail'].get('mode', 'receipt')}
+        result['cards'].append(row)
+    return result
+
+
+def check_quiz(cards):
+    for i, card in enumerate(cards):
+        if card.get('layout') != 'quiz':
+            continue
+        options = card.get('items') or []
+        answer = cards[i+1] if i+1 < len(cards) else {}
+        if not (card['kind'] == 'rank' and not card.get('meme') and len(options)==3
+                and all(isinstance(row, dict) and isinstance(row.get('label'),str)
+                        and type(row.get('value')) is int and row['value']>=0 for row in options)
+                and len({row['value'] for row in options})==3 and answer.get('metric_id')
+                and any(str(row['value'])==answer.get('metric') for row in options)):
+            raise ValueError('Quiz requires three distinct counts and the matching bound next metric')
+
+
+def package_html(template, replacements):
+    """Finish a pre-rendered document. Never reads or constructs a stats snapshot."""
+    assets=Path(__file__).resolve().parents[1]/'assets'
+    for module in ('player','signal','studio'):
+        for ext in ('css','js'):
+            replacements[f'__{module.upper()}_{ext.upper()}__'] = (assets/f'{module}.{ext}').read_text(encoding='utf-8')
+    for family in ('unbounded','golostext'):
+        font=woff((assets/f'{family}.ttf').read_bytes())
+        replacements[f'__{family.upper()}__']='data:font/woff;base64,'+base64.b64encode(font).decode('ascii')
+        replacements[f'__{family.upper()}_LICENSE__']=E((assets/f'{family}-OFL.txt').read_text(encoding='utf-8'))
+    for token,name in [('__FIELD__','signal-field'),('__ALT__','signal-alt'),('__GLOW__','signal-cover')]:
+        raw=(assets/f'{name}.jpg').read_bytes()
+        replacements[token]='data:image/jpeg;base64,'+base64.b64encode(raw).decode('ascii')
+    replacements['__RHYTHM_CSS__']='\n'.join((assets/name).read_text(encoding='utf-8') for name in ('rhythm.css','crest.css','atlas.css'))
+    bind_prints(replacements,assets)
+    return re.sub('|'.join(map(re.escape,replacements)),lambda m:replacements[m.group()],template)
+
+
 def main():
-    p=argparse.ArgumentParser();p.add_argument('story',type=Path);p.add_argument('output',type=Path);p.add_argument('--stats',type=Path);p.add_argument('--memes-dir',type=Path,default=Path(__file__).resolve().parents[1]/'assets/memes');p.add_argument('--online-memes',action='store_true',help='Opt in to remote template image requests');a=p.parse_args()
+    p=argparse.ArgumentParser()
+    p.add_argument('story',type=Path)
+    p.add_argument('output',type=Path)
+    p.add_argument('--stats',type=Path)
+    p.add_argument('--memes-dir',type=Path,default=Path(__file__).resolve().parents[1]/'assets/memes')
+    p.add_argument('--online-memes',action='store_true',help='Opt in to remote template image requests')
+    p.add_argument('--min-internet-memes',type=int,choices=range(25),default=0,
+                   help='Minimum number of distinct provenance-checked meme JPEGs in actual story scenes')
+    p.add_argument('--serve',action='store_true',
+                   help='Serve only these generated HTML bytes on a random 127.0.0.1 port until Ctrl+C')
+    a=p.parse_args()
+    if a.serve and (a.online_memes or a.output.suffix.lower() != '.html'):
+        p.error('--serve requires self-contained offline .html output')
     d=json.loads(a.story.read_text(encoding='utf-8'));year=d['year'];cards=d['cards']
     if not isinstance(year,int) or not 1900<=year<=2100 or not 1<=len(cards)<=24: raise ValueError('Invalid year or cards')
     if not isinstance(d.get('coverage'),str) or not d['coverage'].strip():raise ValueError('Missing coverage')
@@ -337,6 +503,9 @@ def main():
                     or '\n' in rub or c['kind'] in {'cover','share'}):
                 raise ValueError('Rubric must be a short label without a number or icon')
             c['rubric']=rub.strip()
+        if c.get('layout')=='cycle' and (c['kind'] not in {'text','metric'} or c.get('meme')
+                or c.get('visual') or c.get('insights') or (c['kind']=='metric' and not c.get('metric_id'))):
+            raise ValueError('Cycle requires narrative text or a collector-bound metric, not a meme or alternate visual')
         if 'visual' in c and (c['visual']!='afterglow' or c['kind']!='metric' or not c.get('metric_id') or c.get('meme')):
             raise ValueError('Afterglow requires a collector-bound metric')
         if c.get('detail'):
@@ -346,6 +515,8 @@ def main():
                 if not all(isinstance(part.get(k),str) and part[k].strip() for k in ('title','text')) or len(part['title'])>85 or len(part['text'])>850: raise ValueError('Invalid detail section')
         if c.get('meme'):
             m=c['meme']; key=m.get('template'); caps=m.get('captions');
+            if key == 'signal_spin' and d.get('edition') != 'SIGNAL RPG / Spin Cycle':
+                raise ValueError('Original comic is reserved for the synthetic demo, not an internet meme')
             entry=meme_entry(m)
             if not isinstance(caps,list) or len(caps)!=(2 if entry['mode'] in {'drake','buttons'} else 1) or any(not isinstance(x,str) or not x.strip() or len(x)>180 for x in caps): raise ValueError('Invalid meme')
         if c.get('layout')=='eras':
@@ -374,12 +545,19 @@ def main():
             card.pop('body',None)
     if sum(c['kind']=='share' for c in cards)>1 or any(c['kind']=='share' for c in cards[:-1]):raise ValueError('Share card must be last')
     share=d.get('share') or {}
+    if 'echo' in share or any('_meadow' in c for c in cards):
+        raise ValueError('Never supply internal artwork fields')
     if 'meme' in share:
         poster=share['meme']
         if not isinstance(poster,dict) or not all(isinstance(poster.get(k),str) and poster[k].strip() for k in ('title','subtitle','template')):
             raise ValueError('Share meme requires its own title, subtitle and template')
+        if poster.get('cleared') is not True:
+            # Backward compatibility: retain the reviewed text in the private Markdown.
+            # Do not make a local story image an export without separate clearance.
+            print('Meme export omitted: no separate clearance (share.meme.cleared=true).', file=sys.stderr)
         source=next((c for c in cards if c.get('meme',{}).get('template')==poster['template']),None)
-        if not source or 'src="data:image/jpeg;base64,' not in meme_markup(source,a.memes_dir,False):
+        mime = 'svg+xml' if poster['template']=='signal_spin' else 'jpeg'
+        if not source or f'src="data:image/{mime};base64,' not in meme_markup(source,a.memes_dir,False):
             raise ValueError('Share meme requires an embedded story template')
         poster['name']=meme_entry(source['meme'])['name']
     moment=share.get('moments') or {}
@@ -387,9 +565,14 @@ def main():
     if any('stats' in group for group in groups):
         raise ValueError('Use collector-bound share.metrics instead of literal share.stats')
     measured_needed=any(g.get('metrics') for g in groups) or any(c.get('metric_id') or c.get('insights') for c in cards)
+    if 'signal' in share or 'collectibles' in share:
+        measured_needed = True
     if measured_needed and not a.stats:
         raise ValueError('Measured metrics require --stats from the collector')
     measured=verified_stats(json.loads(a.stats.read_text(encoding='utf-8')),year) if a.stats else None
+    if any(c.get('meme', {}).get('template')=='signal_spin' for c in cards):
+        if not measured or measured.get('synthetic_demo') is not True:
+            raise ValueError('Demo artwork requires a verified synthetic collector snapshot')
     def clean_visible_label(label):
         label=re.sub(r'\s*\(UTC\)|\bUTC\b', '', label)
         return re.sub(r'\s{2,}', ' ', label).strip(' ·')
@@ -415,44 +598,81 @@ def main():
             if c.get('metric_id'):
                 if c['kind']!='metric' or c['metric_id'] not in values or 'metric' in c: raise ValueError('Invalid measured story metric')
                 c['metric']=str(values[c['metric_id']])
+                if c.get('layout')=='cycle' and not re.fullmatch(r'[0-9]{1,9}',c['metric']):
+                    raise ValueError('Cycle requires a one-to-nine digit count')
                 if c.get('visual')=='afterglow' and not re.fullmatch(r'[0-9]{1,7}',c['metric']):
                     raise ValueError('Afterglow requires a one-to-seven digit count')
                 if share['sample']: c['tag']='ДЕМО · СИНТЕТИЧЕСКИЕ ДАННЫЕ' if d.get('language')=='ru' else share['scope']
     for c in cards:
         if '_activity' in c:
             raise ValueError('Activity must be bound to collector data, not supplied')
+        if c.get('insights') in SCENES or c.get('insights')=='comparison':
+            continue
         if c.get('insights') is not None:
             if (c['insights']!='activity' or c['kind']!='rank' or c.get('layout')!='timeline'
                     or c.get('meme') or c.get('detail') or not a.stats):
                 raise ValueError('Activity requires a plain rank timeline and --stats')
             c['_activity']=activity_data(measured, year, d.get('language')=='ru')
             c.pop('items',None)  # Only measured series appear in the deck, never an editorial approximation.
-    payload=json.dumps(d,ensure_ascii=False).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
+    bind_comparison(cards, measured)
+    bind_signal(d, measured)
+    if len(cards)>20 and not (measured and measured.get('synthetic_demo') is True):
+        raise ValueError('At most 20 chapters per personal issue (including cover and Share Studio)')
+    if d.get('composition')=='rhythm':
+        check_pacing(cards, measured)
+        from press import polish
+        polish(cards,d.get('language')=='ru',year)
+        # One original cover photograph as a full narrative scene, not a cutout.
+        meadow=next((c for k in ('quote','text') for c in reversed(cards)
+                     if c['kind']==k and not c.get('meme') and c.get('layout') not in ('cycle','poster')),None)
+        if meadow:meadow['_meadow']=True
+        if measured and not measured.get('synthetic_demo'):
+            from stats_snapshot import FIELD
+            d['coverage']+='\n\nCollector snapshot · '+measured[FIELD]
+    check_quiz(cards)
+    if share:
+        share['sample'] = bool(measured and measured.get('synthetic_demo') is True)
+        if share['sample']:
+            share['scope'] = 'DEMO · SYNTHETIC DATA'
+        if share.get('meme',{}).get('cleared') is not True:
+            echo=crest.pick_echo([c.get('meme',{}).get('template') for c in cards])
+            if echo:share['echo']=echo
+        d['share'] = share = project_share(share)
+    payload=json.dumps(player_payload(d),ensure_ascii=False,separators=(',',':')).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
     template=(Path(__file__).resolve().parents[1]/'assets/story.html').read_text(encoding='utf-8')
     lang=d.get('language','en'); lang=lang if re.fullmatch('[a-zA-Z-]{2,12}',lang) else 'en'
     # Reserve the terminal illustration for a single tool-related highlight.
     eligible=[j for j,c in enumerate(cards) if c['kind']=='metric' and 0<len(str(c.get('metric','')))<=9 and str(c['metric'])!='0']
-    eligible=[j for j in eligible if cards[j].get('visual')!='afterglow']
+    eligible=[j for j in eligible if cards[j].get('visual')!='afterglow' and cards[j].get('layout')!='cycle']
     monitor=next((j for j in eligible if cards[j].get('metric_id','').endswith('_tool_calls')),eligible[0] if eligible else None)
-    replacements={'__LANG__':lang,'__YEAR__':str(year),'__COVERAGE__':E(d['coverage']),'__SOURCE_LABEL__':E(d.get('ui',{}).get('sources','Источники и ограничения' if lang=='ru' else 'Sources and limitations')),'__SLIDES__':'\n'.join(slide(c,i,year,len(cards),share,a.memes_dir,a.online_memes,i==monitor) for i,c in enumerate(cards)),'__WRAPPED_DATA__':payload}
-    assets=Path(__file__).resolve().parents[1]/'assets'
-    for family in ('unbounded','tiny5','golostext'):
-        font=(assets/f'{family}.ttf').read_bytes()
-        replacements[f'__{family.upper()}__']='data:font/ttf;base64,'+base64.b64encode(font).decode('ascii')
-        replacements[f'__{family.upper()}_LICENSE__']=E((assets/f'{family}-OFL.txt').read_text(encoding='utf-8'))
-    replacements['__TERMINAL__']='data:image/png;base64,'+base64.b64encode((assets/'terminal.png').read_bytes()).decode('ascii')
-    for token,name in [('__FIELD__','signal-field'),('__ALT__','signal-alt'),('__GLOW__','signal-cover'),('__ARCHIVE__','archive'),('__OBJECTS__','objects'),('__TERRAIN__','terrain')]:
-        raw=(assets/f'{name}.jpg').read_bytes()
-        replacements[token]='data:image/jpeg;base64,'+base64.b64encode(raw).decode('ascii')
+    replacements={'__LANG__':lang,'__YEAR__':str(year),'__COVERAGE__':E(d['coverage']),'__SOURCE_LABEL__':E(d.get('ui',{}).get('sources','Источники и ограничения' if lang=='ru' else 'Sources and limitations')),'__SLIDES__':'\n'.join(color_direction(slide(c,i,year,len(cards),share,a.memes_dir,a.online_memes,i==monitor,lang=='ru')) for i,c in enumerate(cards)),'__WRAPPED_DATA__':payload}
+    if a.min_internet_memes:
+        visible = verified_meme_count(replacements['__SLIDES__'], a.memes_dir, CATALOG)
+        if visible < a.min_internet_memes:
+            raise ValueError(f'Internet meme preflight: {visible} verified embedded images, expected at least {a.min_internet_memes}; see references/MEMES.md')
     replacements['__NOTES__']=''.join(f'<p><b>{j:02}</b> {E(str(c["tag"]))}</p>' for j,c in enumerate(cards,1) if c.get('tag'))
     for j,c in enumerate(cards,1):
         if c.get('meme'):
             ref=meme_entry(c['meme'])
+            if not ref['url']:
+                replacements['__NOTES__']+=f'<p>{E(ref["name"])} · Original demo artwork</p>'
+                continue
             replacements['__NOTES__']+=f'<a href="{E(ref["url"])}" rel="noopener noreferrer" target="_blank">{j:02} · {E(ref["name"])} ↗</a>'
-    out=re.sub('|'.join(map(re.escape,replacements)),lambda m:replacements[m.group()],template)
-    a.output.parent.mkdir(parents=True,exist_ok=True);a.output.write_text(out,encoding='utf-8');print(a.output.resolve())
+    if d.get('composition')=='rhythm':
+        replacements['__SLIDES__']=replacements['__SLIDES__'].replace('layout-rhythm theme-3" data-index=', 'layout-rhythm theme-3" data-copy="dial" data-index=')
+    out=package_html(template,replacements)
+    content = out.encode('utf-8')
+    if len(content)>2_500_000:
+        print(f'Offline edition: {len(content):,} bytes exceeds 2.5 MB. No embedded images removed; '
+              'review their sizes if needed.', file=sys.stderr)
+    a.output.parent.mkdir(parents=True,exist_ok=True)
+    a.output.write_bytes(content)
+    print(a.output.resolve())
     if a.output.suffix.lower() == '.html':
         companion = a.output.with_suffix('.md')
         companion.write_text(markdown_story(d),encoding='utf-8')
         print(companion.resolve())
+    if a.serve:
+        from serve_edition import serve
+        serve(content)
 if __name__=='__main__':main()

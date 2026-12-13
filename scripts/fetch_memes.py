@@ -1,13 +1,15 @@
 """Discover public templates and cache selected blank JPEGs. Never reads session data."""
 import argparse
 import json
-import re
 import urllib.request
 from pathlib import Path
 
+if __package__:
+    from .meme_review import ID, IMAGE, MAX_JPEG_BYTES, image_url, is_jpeg, sha256_hex, source_receipt
+else:
+    from meme_review import ID, IMAGE, MAX_JPEG_BYTES, image_url, is_jpeg, sha256_hex, source_receipt
+
 ROOT = Path(__file__).resolve().parents[1]
-IMAGE = re.compile(r'https://i\.imgflip\.com/[a-z0-9]+\.jpg')
-ID = re.compile(r'[1-9][0-9]{0,9}')
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -24,17 +26,6 @@ def fetch(url, limit, content_type):
         if len(raw) > limit:
             raise ValueError('response too large')
         return raw
-
-
-def image_url(template_id):
-    if not ID.fullmatch(template_id):
-        raise ValueError('expected a numeric Imgflip template ID')
-    n = int(template_id)
-    slug = ''
-    while n:
-        n, digit = divmod(n, 36)
-        slug = '0123456789abcdefghijklmnopqrstuvwxyz'[digit] + slug
-    return 'https://i.imgflip.com/' + slug + '.jpg'
 
 
 def discover():
@@ -70,11 +61,13 @@ def main():
         try:
             if not IMAGE.fullmatch(url):
                 raise ValueError('unsupported image URL')
-            raw = fetch(url, 5_000_000, 'image/jpeg')
-            if not raw.startswith(b'\xff\xd8\xff') or not raw.endswith(b'\xff\xd9'):
+            raw = fetch(url, MAX_JPEG_BYTES, 'image/jpeg')
+            if not is_jpeg(raw):
                 raise ValueError('invalid JPEG')
             (out/(key+'.jpg')).write_bytes(raw)
-            print(key,'OK')
+            receipt = source_receipt(url, sha256_hex(raw))
+            (out/(key+'.source.json')).write_text(json.dumps(receipt)+'\n', encoding='utf8')
+            print(key,'OK (public source recorded; inspect the image before use)')
             successes += 1
         except (OSError,ValueError) as exc:
             print(key,'FAILED',exc)

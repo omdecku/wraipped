@@ -70,7 +70,7 @@ class BreadthTest(unittest.TestCase):
                  'password: "abc def ghi"\n'
                  'https://example.test/api?token=hidden-value\n'
                  'api@example.test\n'
-                 'AKIA' + 'ABCDEFGHIJKLMNOP', 5, source='custom-source-private-marker')
+                 'AKIAABCDEFGHIJKLMNOP', 5, source='custom-source-private-marker')
         page = self.run_cli('user-pass', '--limit', '50')
         self.assertIsNotNone(page['next_offset'])  # Not row-limit truncation: JSON-escaped emoji exceed byte budget.
         self.assertLessEqual(len(json.dumps(page['items'], ensure_ascii=True)), page['item_byte_budget'])
@@ -86,7 +86,7 @@ class BreadthTest(unittest.TestCase):
         self.assertEqual(rows[1]['start'], rows[0]['end'])
         shown = json.dumps(rows)
         for marker in ('ARCHIVE_', 'credentials.json', 'Sample User', '.env.local',
-                       'abc def ghi', 'hidden-value', 'api@example.test', 'AKIA' + 'ABCDEFGHIJKLMNOP',
+                       'abc def ghi', 'hidden-value', 'api@example.test', 'AKIAABCDEFGHIJKLMNOP',
                        'custom-source-private-marker'):
             self.assertNotIn(marker, shown)
 

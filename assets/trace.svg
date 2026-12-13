@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="900" viewBox="0 0 480 900" preserveAspectRatio="none">
+ <defs>
+  <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+   <path fill="none" stroke="#958bb9" stroke-opacity=".105" d="M0 32V0H32"/>
+   <path stroke="#d7ccff" stroke-opacity=".26" d="M0 0h1.6"/>
+  </pattern>
+  <linearGradient id="foil" x2="95%" y2="10%">
+   <stop stop-color="#271758"/><stop offset=".3" stop-color="#774aff"/><stop offset=".55" stop-color="#fbc4ff"/><stop offset=".77" stop-color="#9164ff"/><stop offset="1" stop-color="#281474"/>
+  </linearGradient>
+  <pattern id="lines" width="4" height="4" patternTransform="rotate(30)" patternUnits="userSpaceOnUse">
+   <rect width="2.5" height="4" fill="#060610"/>
+  </pattern>
+  <g id="fork">
+   <path fill="url(#foil)" d="M-50 234L161 84L321 84L551 -90L513 26L345 105H170Z"/>
+   <path fill="url(#lines)" d="M-50 234L161 84L321 84L551 -90L513 26L345 105H170Z"/>
+   <path fill="url(#foil)" d="M-50 234L161 84H321L551 -90L337 93H166Z"/>
+   <path fill="none" stroke="url(#foil)" d="M-10 166L146 64H313L460 -35M-20 247L181 115H361L510 46"/>
+   <path fill="#ede6ff" d="M308 60h10v8h-10zM175 112h7v7h-7z"/>
+  </g>
+ </defs>
+ <rect width="480" height="900" fill="url(#grid)"/>
+ <use href="#fork"/><use href="#fork" transform="translate(480 900) rotate(180)"/>
+</svg>

@@ -1,0 +1,284 @@
+{
+  "year": 2026,
+  "language": "ru",
+  "edition": "SIGNAL RPG / Spin Cycle",
+  "coverage": "Все события, персонажи и диалоги вымышлены. Числа посчитал коллектор на синтетических записях за 2026 год. Использованы три тестовых профиля: Claude Code, Codex и Antigravity. Прочитаны все 284 тестовые сессии, без обращения к личной истории. Общие итоги считаются по UTC. В проектной шкале показаны вымышленные этапы одного проекта по кварталам. Рисунок «Spin Cycle» сделан для демо. Это не интернет-мем. Иллюстрации взяты из локального архива WRAIPPED.",
+  "share": {
+    "title": "Spin Cycle",
+    "subtitle": "The washer stopped. I kept coding.",
+    "caption": "My year coding with AI, WRAIPPED. 152 one-word prompts. The washer stopped. I kept coding. Demo: synthetic data.",
+    "metrics": [
+      {
+        "metric_id": "prompts",
+        "label": "Prompts"
+      },
+      {
+        "metric_id": "sessions",
+        "label": "Sessions"
+      },
+      {
+        "metric_id": "active_days",
+        "label": "Active days"
+      },
+      {
+        "metric_id": "one_word_prompts",
+        "label": "One-word prompts"
+      }
+    ],
+    "signal": {
+      "class": true
+    },
+    "collectibles": {
+      "progression": true,
+      "tools": true,
+      "facts": [
+        "wild",
+        "streak",
+        "leverage"
+      ]
+    }
+  },
+  "cards": [
+    {
+      "kind": "cover",
+      "kicker": "Начало",
+      "title": "Кто кого прокачал за год: ты агентов или они тебя?"
+    },
+    {
+      "kind": "metric",
+      "kicker": "Первый запуск",
+      "rubric": "Первый запуск",
+      "title": "сессии с агентами",
+      "body": "А первая версия продержалась минуту. В 19:42 бот позвал тебя за бельём. В 19:43 машинка набрала воду для полоскания.",
+      "detail": {
+        "mode": "receipt",
+        "label": "А дальше?",
+        "sections": [
+          {
+            "title": "Версия 1.1",
+            "text": "Я добавил к таймеру минуту. Теперь уже два устройства не знали, когда всё закончится."
+          }
+        ]
+      },
+      "layout": "cycle",
+      "metric_id": "sessions"
+    },
+    {
+      "kind": "rank",
+      "insights": "activity",
+      "layout": "timeline",
+      "title": "Активность",
+      "rubric": "Активность",
+      "kicker": "Активность",
+      "body": ""
+    },
+    {
+      "kind": "rank",
+      "kicker": "Твои противоречия",
+      "rubric": "Твои противоречия",
+      "title": "«Оставь только одну кнопку»",
+      "layout": "tracks",
+      "items": [
+        {
+          "label": "«Сколько осталось до конца стирки?»",
+          "value": "Кнопка «Проверить»"
+        },
+        {
+          "label": "«Не пиши ночью»",
+          "value": "Кнопка «Утром»"
+        },
+        {
+          "label": "«Убери звук»",
+          "value": "Кнопка «Тихо»"
+        }
+      ],
+      "detail": {
+        "mode": "receipt",
+        "label": "Где четвёртая?",
+        "sections": [
+          {
+            "title": "В настройках",
+            "text": "Там ты спрятал кнопку «Скрыть лишние кнопки»."
+          }
+        ]
+      }
+    },
+    {
+      "kind": "rank",
+      "kicker": "Твой ритм",
+      "rubric": "Твой ритм",
+      "title": "Твой ритм",
+      "body": "",
+      "insights": "rhythm"
+    },
+    {
+      "kind": "rank",
+      "layout": "eras",
+      "title": "Один проект, четыре сезона",
+      "kicker": "Твои эры",
+      "rubric": "Твои эры",
+      "items": [
+        {
+          "period": "Янв – мар · 74 сессии",
+          "label": "Таймер",
+          "value": "Сверять часы с машинкой оказалось плохой идеей."
+        },
+        {
+          "period": "Апр – июн · 70 сессий",
+          "label": "Датчик",
+          "value": "Научили отличать паузу от финала. Почти."
+        },
+        {
+          "period": "Июл – сен · 82 сессии",
+          "label": "Тихий режим",
+          "value": "Сначала разбудили всех. Для теста."
+        },
+        {
+          "period": "Окт – дек · 58 сессий",
+          "label": "Одна кнопка",
+          "value": "Три остальных уехали в настройки."
+        }
+      ]
+    },
+    {
+      "kind": "rank",
+      "kicker": "Календарь",
+      "rubric": "Календарь",
+      "title": "Календарь",
+      "body": "",
+      "insights": "heatmap"
+    },
+    {
+      "kind": "text",
+      "kicker": "Прожарка",
+      "rubric": "Прожарка",
+      "title": "Я включил тихий режим. Со звуком.",
+      "body": "Ты попросил не писать ночью. Ровно в полночь я прислал: «Ночные уведомления отключены».",
+      "detail": {
+        "mode": "verdict",
+        "label": "Что я предложил потом",
+        "sections": [
+          {
+            "title": "Ещё одно уведомление",
+            "text": "Я предложил каждое утро присылать отчёт о том, сколько раз удалось тебя не разбудить."
+          }
+        ]
+      },
+      "layout": "meme",
+      "meme": {
+        "template": "signal_spin",
+        "captions": [
+          "До конца всё ещё минута."
+        ]
+      }
+    },
+    {
+      "kind": "rank",
+      "kicker": "Твои агенты",
+      "rubric": "Твои агенты",
+      "title": "Твои агенты",
+      "body": "",
+      "insights": "comparison"
+    },
+    {
+      "kind": "rank",
+      "kicker": "Рекорд автопилота",
+      "rubric": "Рекорд автопилота",
+      "title": "Рекорд автопилота",
+      "insights": "autopilot",
+      "body": ""
+    },
+    {
+      "kind": "rank",
+      "kicker": "Угадай себя",
+      "rubric": "Угадай себя",
+      "title": "Сколько раз ты уложился в одно слово?",
+      "body": "Выбери число. Для сравнения: я бы столько слов потратил на приветствие.",
+      "layout": "quiz",
+      "items": [
+        {
+          "label": "А",
+          "value": 76
+        },
+        {
+          "label": "Б",
+          "value": 152
+        },
+        {
+          "label": "В",
+          "value": 304
+        }
+      ]
+    },
+    {
+      "kind": "metric",
+      "kicker": "Короткий ответ",
+      "rubric": "Короткий ответ",
+      "title": "раза ты написал одно слово",
+      "body": "«Ещё»\nТак выглядело ТЗ на следующую версию. И, кстати, на предыдущую.",
+      "metric_id": "one_word_prompts",
+      "visual": "afterglow"
+    },
+    {
+      "kind": "rank",
+      "kicker": "Твой терминал",
+      "rubric": "Твой терминал",
+      "title": "Твой терминал",
+      "insights": "terminal",
+      "body": ""
+    },
+    {
+      "kind": "text",
+      "kicker": "Чем стоит гордиться",
+      "rubric": "Чем стоит гордиться",
+      "title": "Утром пришло одно сообщение.",
+      "body": "Ночью машинка дважды замирала. Бот дождался конца стирки, промолчал до восьми и только потом позвал за бельём. Ты впервые не пошёл проверять раньше него.",
+      "layout": "achievement",
+      "skill_recap": true
+    },
+    {
+      "kind": "rank",
+      "kicker": "Самый загруженный день",
+      "rubric": "Самый загруженный день",
+      "title": "Самый загруженный день",
+      "insights": "busiest",
+      "body": ""
+    },
+    {
+      "kind": "rank",
+      "kicker": "Пока ты ждал",
+      "rubric": "Пока ты ждал",
+      "title": "Пока ты ждал",
+      "insights": "waiting",
+      "body": ""
+    },
+    {
+      "kind": "rank",
+      "insights": "badges",
+      "title": "Вся коллекция.",
+      "rubric": "Твои значки",
+      "kicker": "Твои значки"
+    },
+    {
+      "kind": "rank",
+      "kicker": "Токеномика",
+      "rubric": "Токеномика",
+      "title": "Токеномика",
+      "insights": "price",
+      "body": ""
+    },
+    {
+      "kind": "rank",
+      "insights": "class",
+      "title": "Твой класс",
+      "rubric": "Твой класс",
+      "kicker": "Твой класс"
+    },
+    {
+      "kind": "share",
+      "kicker": "Карточки",
+      "title": "Карточки"
+    }
+  ],
+  "composition": "rhythm"
+}

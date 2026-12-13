@@ -2,22 +2,26 @@
   "drake": {
     "name": "Drake Hotline Bling",
     "url": "https://i.imgflip.com/30b1gx.jpg",
-    "mode": "drake"
+    "mode": "drake",
+    "sha256": "09dd77b5bc0a2d3ac717bb3b309bdbd5ad584e19be2843b0dc714a1e387d7926"
   },
   "buttons": {
     "name": "Two Buttons",
     "url": "https://i.imgflip.com/1g8my4.jpg",
-    "mode": "buttons"
+    "mode": "buttons",
+    "sha256": "08687760b78d7ae87731865c631ddf414c6a0b0fe349e54947290ecc7fd19e07"
   },
   "charlie": {
     "name": "Pepe Silvia",
     "url": "https://i.imgflip.com/1hqk3u.jpg",
-    "mode": "reaction"
+    "mode": "reaction",
+    "sha256": "7b1b08e724251cb8d2bcbb3b0e40ae820401043787a556056f428c03f68654b6"
   },
   "puppet": {
     "name": "Monkey Puppet",
     "url": "https://i.imgflip.com/2gnnjh.jpg",
-    "mode": "reaction"
+    "mode": "reaction",
+    "sha256": "b96b310871d8e75c69d8c8f197bdc56875a34660f93a6e0534b4f51218bd18de"
   },
   "fine": {
     "name": "This Is Fine",
