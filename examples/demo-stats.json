@@ -1,0 +1,84 @@
+{
+  "year": 2026,
+  "time_basis": "UTC",
+  "coverage": [
+    {
+      "source": "explicit export",
+      "root": "synthetic.jsonl",
+      "files_found": 1,
+      "files_parsed": 1
+    }
+  ],
+  "profile_search_dirs": [],
+  "files_parsed": 1,
+  "issues": {},
+  "date_range": [
+    "2026-01-01T08:00:00+00:00",
+    "2026-03-09T08:54:00+00:00"
+  ],
+  "user_turns": 1650,
+  "assistant_records": 8,
+  "sessions_with_user_turns": 135,
+  "active_days": 68,
+  "monthly_user_turns": {
+    "2026-01": 794,
+    "2026-02": 643,
+    "2026-03": 213
+  },
+  "sources_user_turns": {
+    "claude": 443,
+    "codex": 1207
+  },
+  "dominant_language": "en",
+  "language_mix": {
+    "en": 1650
+  },
+  "share_metrics": {
+    "prompts": 1650,
+    "sessions": 135,
+    "active_days": 68,
+    "streak_days": 68,
+    "longest_session_prompts": 128,
+    "longest_prompt_words": 13,
+    "one_word_prompts": 144,
+    "rework_cue_prompts": 261,
+    "busiest_day_prompts": 128,
+    "sources_count": 2,
+    "quick_source_switches": 207,
+    "top_source": "Codex",
+    "most_repeated_short_prompt_count": 360
+  },
+  "coding_metrics": {
+    "events_by_source": {},
+    "tool_categories_by_source": {},
+    "usage_by_source": {},
+    "observed_models_by_source": {},
+    "working_directories_by_source": {},
+    "issues": {},
+    "scope": "Observed native records, foreground Claude/Codex only; Antigravity explicit model step counters/tool-call arrays (can include subagents); no cross-provider token total. Codex excludes initial snapshots and year-crossing intervals. Missing is not zero."
+  },
+  "observed_source_ranges": {
+    "claude": {
+      "first": "2026-01-01T08:00:00+00:00",
+      "last": "2026-03-09T08:30:00+00:00",
+      "user": 443,
+      "assistant": 3
+    },
+    "codex": {
+      "first": "2026-01-01T08:30:00+00:00",
+      "last": "2026-03-09T08:54:00+00:00",
+      "user": 1207,
+      "assistant": 5
+    }
+  },
+  "notes": [
+    "Counts describe parsed records, not all activity.",
+    "UTC dates.",
+    "Codex matches identical event and response messages once within 5 seconds and 24 lines. Delayed or edited mirrors may duplicate.",
+    "Antigravity native explicit transcript records or normalized export; SQLite-only sessions not parsed.",
+    "Partial native token metrics in coding_metrics; not billing or quota.",
+    "Redaction is best effort.",
+    "dominant_language is heuristic and intended primarily for Russian/English/mixed routing."
+  ],
+  "synthetic_demo": true
+}

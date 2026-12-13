@@ -1,0 +1,89 @@
+[
+  {
+    "project": "Skyline",
+    "scene": [
+      [
+        "I want to know if I can see the moon without walking upstairs.",
+        "The roof camera will check for clouds."
+      ],
+      [
+        "Why does the dashboard say eclipse?",
+        "The image is almost completely dark."
+      ],
+      [
+        "That’s a pigeon.",
+        "I can mask the railing."
+      ],
+      [
+        "The pigeon moved.",
+        ""
+      ]
+    ],
+    "prompts": [
+      "Check the cloud edge.",
+      "Keep last night’s sky.",
+      "Show me the unedited frame.",
+      "Which way is the lens pointing?",
+      "Is the roof clear?",
+      "Test the case with two birds."
+    ]
+  },
+  {
+    "project": "Darkroom",
+    "scene": [
+      [
+        "Sort the moon photos by sharpness. Do not touch the originals.",
+        "The camera roll is ready to preview."
+      ],
+      [
+        "Which file won?",
+        "The lens cap. Perfectly uniform black, with no detectable blur."
+      ],
+      [
+        "Show me the moon first.",
+        "I added a brightness check."
+      ],
+      [
+        "The moon is first. The originals are still there.",
+        ""
+      ]
+    ],
+    "prompts": [
+      "Show the original and the crop.",
+      "Do not overwrite a good frame.",
+      "Sort by the sky, not the timestamp.",
+      "Keep this one.",
+      "Check the lens cap again.",
+      "Compare these two exposures."
+    ]
+  },
+  {
+    "project": "Quiet Hours",
+    "scene": [
+      [
+        "One Telegram message when the sky clears. Nothing else.",
+        "I added a mute switch."
+      ],
+      [
+        "It just sent me “Notifications muted.”",
+        "I removed that confirmation."
+      ],
+      [
+        "Now it only wakes me up for the moon.",
+        ""
+      ],
+      [
+        "I went upstairs anyway.",
+        ""
+      ]
+    ],
+    "prompts": [
+      "Test a clear sky at midnight.",
+      "Only send the first alert.",
+      "Can it wait until sunset?",
+      "How many alerts did that send?",
+      "No follow-up message.",
+      "Leave the phone alone."
+    ]
+  }
+]

@@ -1,0 +1,32 @@
+{
+  "drake": {
+    "name": "Drake Hotline Bling",
+    "url": "https://i.imgflip.com/30b1gx.jpg",
+    "mode": "drake"
+  },
+  "buttons": {
+    "name": "Two Buttons",
+    "url": "https://i.imgflip.com/1g8my4.jpg",
+    "mode": "buttons"
+  },
+  "charlie": {
+    "name": "Pepe Silvia",
+    "url": "https://i.imgflip.com/1hqk3u.jpg",
+    "mode": "reaction"
+  },
+  "puppet": {
+    "name": "Monkey Puppet",
+    "url": "https://i.imgflip.com/2gnnjh.jpg",
+    "mode": "reaction"
+  },
+  "fine": {
+    "name": "This Is Fine",
+    "url": "https://i.imgflip.com/wxica.jpg",
+    "mode": "reaction"
+  },
+  "harold": {
+    "name": "Hide the Pain Harold",
+    "url": "https://i.imgflip.com/gk5el.jpg",
+    "mode": "reaction"
+  }
+}

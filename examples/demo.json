@@ -1,0 +1,272 @@
+{
+  "year": 2026,
+  "edition": "Fictional observatory • Demo",
+  "language": "en",
+  "coverage": "Synthetic example only. Jan 1 to Mar 9, 2026, counted in UTC. One generated JSONL export, no local profile discovery. 1,650 user messages across 135 sessions, labeled Codex (1,207) and Claude Code (443). Quiet periods outside this sample are unknown. Session counts use source and session ID; repeated short lines are normalized. The dialogue, projects and source labels are invented. No token, cost or productivity estimates.",
+  "share": {
+    "title": "The night shift",
+    "subtitle": "The moon took weekends off. I did not.",
+    "caption": "My year coding with AI, WRAIPPED. 144 one-word prompts. Apparently the other words were on vacation. Demo: synthetic data.",
+    "metrics": [
+      {
+        "metric_id": "prompts",
+        "label": "User messages"
+      },
+      {
+        "metric_id": "sessions",
+        "label": "Sessions"
+      },
+      {
+        "metric_id": "active_days",
+        "label": "Active days"
+      }
+    ],
+    "moments": {
+      "title": "One more try",
+      "subtitle": "My favorite keyboard shortcut was Enter.",
+      "metrics": [
+        {
+          "metric_id": "one_word_prompts",
+          "label": "One-word prompts"
+        },
+        {
+          "metric_id": "most_repeated_short_prompt_count",
+          "label": "Repeats of one short prompt"
+        },
+        {
+          "metric_id": "longest_session_prompts",
+          "label": "Messages in one session"
+        }
+      ]
+    }
+  },
+  "cards": [
+    {
+      "kind": "cover",
+      "kicker": "Demo",
+      "title": "You automated the trip upstairs.",
+      "body": "A roof camera, a photo sorter and a silent alarm. All so you could see the moon from the sofa.\n\nA fictional WRAIPPED."
+    },
+    {
+      "kind": "rank",
+      "kicker": "Activity",
+      "rubric": "Activity",
+      "title": "That was one long January.",
+      "body": "January alone accounted for nearly half the messages in this sample.",
+      "layout": "timeline",
+      "insights": "activity"
+    },
+    {
+      "kind": "rank",
+      "kicker": "Your eras",
+      "rubric": "Your eras",
+      "title": "Three ways to find the moon.",
+      "layout": "eras",
+      "items": [
+        {
+          "period": "Jan · 61 sessions",
+          "label": "Skyline",
+          "value": "Look up without getting up."
+        },
+        {
+          "period": "Feb · 56 sessions",
+          "label": "Darkroom",
+          "value": "Find the moon in the camera roll."
+        },
+        {
+          "period": "Mar · 18 sessions",
+          "label": "Quiet Hours",
+          "value": "Wake up exactly once."
+        }
+      ]
+    },
+    {
+      "kind": "text",
+      "kicker": "The roast · Skyline",
+      "rubric": "The roast · Skyline",
+      "title": "I reported an eclipse.",
+      "body": "The frame went dark. You looked at the feed and wrote, “That’s a pigeon.”",
+      "detail": {
+        "mode": "receipt",
+        "label": "My next bright idea",
+        "sections": [
+          {
+            "title": "I offered to mask the railing.",
+            "text": "“The pigeon moved.”"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "rank",
+      "kicker": "Take a guess",
+      "rubric": "Take a guess",
+      "title": "How many prompts were one word long?",
+      "body": "Pick a number. The answer is next.",
+      "items": [
+        {
+          "label": "A",
+          "value": 58
+        },
+        {
+          "label": "B",
+          "value": 144
+        },
+        {
+          "label": "C",
+          "value": 261
+        }
+      ]
+    },
+    {
+      "kind": "metric",
+      "kicker": "The answer",
+      "rubric": "The answer",
+      "title": "You had a favorite word.",
+      "body": "“Again.”\nIt accounted for every one-word prompt in the sample.",
+      "metric_id": "one_word_prompts",
+      "visual": "afterglow"
+    },
+    {
+      "kind": "rank",
+      "kicker": "On the record",
+      "rubric": "On the record",
+      "title": "Three lines from the control room.",
+      "layout": "tracks",
+      "items": [
+        {
+          "label": "“Is the roof clear?”",
+          "value": "Opening track"
+        },
+        {
+          "label": "“Test the case with two birds.”",
+          "value": "Duet"
+        },
+        {
+          "label": "“Leave the phone alone.”",
+          "value": "Acoustic version"
+        }
+      ]
+    },
+    {
+      "kind": "text",
+      "kicker": "Worth celebrating",
+      "rubric": "Worth celebrating",
+      "title": "The lens cap won.",
+      "body": "You asked me to rank the photos by sharpness. I picked a perfectly black frame. Zero detectable blur.\n\nYou made me check for light first. The moon took first place, and the originals survived.",
+      "detail": {
+        "mode": "receipt",
+        "label": "The line that set the rule",
+        "sections": [
+          {
+            "title": "Before you let me sort a single photo",
+            "text": "“Sort the moon photos by sharpness. Do not touch the originals.”"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "metric",
+      "kicker": "Longest session",
+      "rubric": "Longest session",
+      "title": "Messages in a single session.",
+      "body": "January 24 was also the busiest day. Every message that day belonged to one Codex session.",
+      "metric_id": "longest_session_prompts"
+    },
+    {
+      "kind": "rank",
+      "kicker": "Obsessions",
+      "rubric": "Obsessions",
+      "title": "What kept coming up.",
+      "layout": "obsessions",
+      "items": [
+        {
+          "label": "A second opinion",
+          "value": "Check the crop against the original."
+        },
+        {
+          "label": "A quiet phone",
+          "value": "One alert, even if the clouds keep moving."
+        },
+        {
+          "label": "An offline test",
+          "value": "The moon has no Wi-Fi."
+        }
+      ]
+    },
+    {
+      "kind": "metric",
+      "kicker": "On repeat",
+      "rubric": "On repeat",
+      "title": "You knew the drill.",
+      "body": "“Run it offline.”\nOne short request, repeated across all three projects.",
+      "metric_id": "most_repeated_short_prompt_count",
+      "visual": "afterglow"
+    },
+    {
+      "kind": "text",
+      "kicker": "Quiet Hours",
+      "rubric": "Quiet Hours",
+      "title": "Your mute switch had an announcement.",
+      "body": "It sent a message that said “Notifications muted.”\n\nI had given a Telegram bot one last chance to get a word in.",
+      "detail": {
+        "mode": "verdict",
+        "label": "Did it finally go quiet?",
+        "sections": [
+          {
+            "title": "After the confirmation went away",
+            "text": "“Now it only wakes me up for the moon.”"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "text",
+      "kicker": "Your archetype",
+      "rubric": "Your archetype",
+      "title": "The night watchman.",
+      "body": "You could spot a bad frame in a second. You spent the rest of the season teaching a camera, a sorter and a phone when to leave you alone.",
+      "layout": "persona"
+    },
+    {
+      "kind": "rank",
+      "kicker": "Awards",
+      "rubric": "Awards",
+      "title": "Best supporting cast.",
+      "layout": "awards",
+      "items": [
+        {
+          "label": "Guest astronomer",
+          "value": "The pigeon, for moving on cue."
+        },
+        {
+          "label": "Sharpest image",
+          "value": "A lens cap in complete darkness."
+        },
+        {
+          "label": "Best sound design",
+          "value": "The confirmation that went away."
+        }
+      ]
+    },
+    {
+      "kind": "text",
+      "kicker": "Contradictions",
+      "rubric": "Contradictions",
+      "title": "The sofa was right there.",
+      "body": "The camera could see the sky. The sorter could find the moon. The phone finally knew when to buzz.\n\nYour verdict: “I went upstairs anyway.”"
+    },
+    {
+      "kind": "quote",
+      "kicker": "Forecast",
+      "rubric": "Forecast",
+      "title": "“Test the case with two birds.”",
+      "body": "A line from this fictional season. Also a pretty good bet for next year."
+    },
+    {
+      "kind": "share",
+      "kicker": "Share cards",
+      "title": "Share cards"
+    }
+  ]
+}

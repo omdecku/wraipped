@@ -1,0 +1,379 @@
+#!/usr/bin/env python3
+"""Read-only local history collector with lightweight dominant-language detection."""
+import argparse, collections, datetime as dt, hashlib, json, re
+from pathlib import Path
+from profile_discovery import inventory
+from share_metrics import Metrics, REWORK
+from stats_snapshot import FIELD, checksum
+from coding_metrics import CodingMetrics, antigravity_files, ag_session, ag_user
+UTC = dt.timezone.utc
+
+RU_STOPS = {"и","в","на","что","это","как","не","по","с","я","ты","мы","но","да","к","у","из","за","еще","ещё","там","надо","может","если","вот","так","мне","тебе"}
+EN_STOPS = {"the","and","to","of","a","in","for","is","on","it","this","that","with","you","i","we","but","not","be","my","your","can","should","just"}
+
+
+def timestamp(v):
+    try:
+        x = dt.datetime.fromtimestamp(v, UTC) if isinstance(v, (int, float)) else dt.datetime.fromisoformat(v.replace('Z', '+00:00'))
+        return x.replace(tzinfo=UTC) if x.tzinfo is None else x.astimezone(UTC)
+    except (ValueError, TypeError, AttributeError, OverflowError, OSError):
+        return None
+
+
+def text(v):
+    if isinstance(v, str):
+        return v
+    if isinstance(v, list):
+        return '\n'.join(x.get('text', '') for x in v if isinstance(x, dict) and x.get('type') in ('text', 'input_text', 'output_text') and isinstance(x.get('text'), str))
+    return ''
+
+
+def clean(s):
+    if re.search(r'<(environment_context|system-reminder|user_instructions|permissions instructions)|^# AGENTS\.md', s, re.I):
+        return ''
+    if re.search(r'-----BEGIN [A-Z ]*PRIVATE KEY-----', s):
+        return '[REDACTED PRIVATE KEY]'
+    s = re.sub(r'(?i)\b(?:sk-[\w-]{12,}|gh[pousr]_[\w]{15,}|AIza[\w-]{20,}|Bearer\s+[\w.\-]{12,})', '[REDACTED]', s)
+    s = re.sub(r'(?im)\b(api[_-]?key|password|secret|token)\s*[:=]\s*[\"\']?[^\s\"\']{6,}', r'\1=[REDACTED]', s)
+    s = re.sub(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b', '[EMAIL]', s)
+    return s.strip()
+
+
+def detect_language(s):
+    tokens = re.findall(r"[A-Za-zА-Яа-яЁё']+", s.lower())
+    if not tokens:
+        return 'other'
+    ru_letters = len(re.findall(r'[А-Яа-яЁё]', s))
+    en_letters = len(re.findall(r'[A-Za-z]', s))
+    ru_score = ru_letters * 1.2 + sum(t in RU_STOPS for t in tokens) * 2.5
+    en_score = en_letters * 1.2 + sum(t in EN_STOPS for t in tokens) * 2.5
+    if ru_score < 4 and en_score < 4:
+        return 'other'
+    if ru_score > en_score * 1.25:
+        return 'ru'
+    if en_score > ru_score * 1.25:
+        return 'en'
+    return 'mixed'
+
+
+def codex_mirrors(path):
+    """Match equal visible messages one-to-one near each other in either order."""
+    pending = collections.defaultdict(collections.deque)
+    skip = set()
+    session = path.stem
+    with path.open(encoding='utf8', errors='replace') as f:
+        for i, line in enumerate(f, 1):
+            if '"event_msg"' not in line and '"response_item"' not in line and '"session_meta"' not in line:
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(row, dict) or not isinstance(row.get('payload'), dict):
+                continue
+            p = row['payload']
+            kind = row.get('type')
+            if kind == 'session_meta':
+                session = str(p.get('id') or session)
+                pending.clear()
+                continue
+            native = kind == 'event_msg'
+            if native:
+                role = {'user_message':'user','agent_message':'assistant'}.get(str(p.get('type')))
+                body = text(p.get('message'))
+            elif kind == 'response_item' and p.get('type') == 'message':
+                role = p.get('role')
+                if role == 'assistant' and p.get('phase') != 'final_answer':
+                    continue
+                body = text(p.get('content'))
+            else:
+                continue
+            stamp = timestamp(row.get('timestamp'))
+            if not stamp or role not in ('user','assistant') or not body.strip():
+                continue
+            key = (session,role,hashlib.sha256(body.strip().encode()).digest())
+            opposite = pending[key,not native]
+            while opposite and i - opposite[0][0] > 24:
+                opposite.popleft()
+            match = next((x for x in reversed(opposite) if abs((stamp-x[1]).total_seconds()) <= 5), None)
+            if match:
+                skip.add(match[0] if native else i)
+                opposite.remove(match)
+            else:
+                pending[key,native].append((i,stamp))
+    return skip
+
+
+def parse(path, source, stats, metadata=False):
+    cwd = None
+    session = ag_session(path) if source == "antigravity" else path.stem
+    mirrors = codex_mirrors(path) if source == 'codex' else set()
+    subagent = False
+    with path.open(encoding='utf-8', errors='replace') as f:
+        for line_no, line in enumerate(f, 1):
+            try:
+                r = json.loads(line)
+            except ValueError:
+                stats['invalid_json'] += 1
+                continue
+            if not isinstance(r, dict):
+                continue
+            if source == 'claude':
+                if r.get('type') not in ('user', 'assistant') or r.get('isSidechain') or r.get('isMeta') or r.get('isCompactSummary'):
+                    continue
+                m = r.get('message') or {}
+                if not isinstance(m,dict):
+                    stats['invalid_message'] += 1
+                    continue
+                cwd = r.get('cwd')
+                role = r['type']
+                s = text(m.get('content'))
+                if role == 'user' and s.lstrip().startswith(('<task-notification', '<local-command-', '<command-name', '<command-message', '<scheduled-task', '<pasted_content', '[Request interrupted', 'This session is being continued', 'Base directory for this skill')):
+                    stats['claude_filtered'] += 1
+                    continue
+                sid = r.get('sessionId') or session
+                when = r.get('timestamp')
+                rid = r.get('uuid')
+            elif source == 'codex':
+                p = r.get('payload') or {}
+                if not isinstance(p,dict) or line_no in mirrors:
+                    continue
+                if r.get('type') == 'turn_context':
+                    cwd = p.get('cwd') or cwd
+                if r.get('type') == 'session_meta':
+                    cwd = p.get('cwd')
+                    session = p.get('id') or session
+                    src_meta=p.get('source')
+                    subagent=bool(p.get('parent_thread_id')) or (isinstance(src_meta,dict) and ('subagent' in src_meta or 'sub_agent' in src_meta))
+                if subagent: continue
+                if r.get('type') == 'event_msg' and p.get('type') in ('user_message', 'agent_message'):
+                    role = 'user' if p['type'] == 'user_message' else 'assistant'
+                    s = text(p.get('message'))
+                elif r.get('type') == 'response_item' and p.get('type') == 'message':
+                    role = p.get('role')
+                    if role == 'user':
+                        s = text(p.get('content'))
+                    elif role == 'assistant' and p.get('phase') == 'final_answer':
+                        s = text(p.get('content'))
+                    else:
+                        continue
+                else:
+                    continue
+                if role == 'user' and s.lstrip().startswith(('<environment_context','<turn_aborted','<hook_prompt','<send_user_message_question_reply','<user_instructions','# AGENTS.md','Automation:','[Automated','You are ','You have ')):
+                    stats['codex_filtered'] += 1
+                    continue
+                sid = session
+                when = r.get('timestamp')
+                rid = None
+            elif source == 'antigravity':
+                if r.get('type') == 'USER_INPUT' and r.get('source') == 'USER_EXPLICIT':
+                    role='user'; s=ag_user(r.get('content'))
+                elif r.get('type') == 'PLANNER_RESPONSE' and r.get('source') == 'MODEL':
+                    role='assistant'; s=text(r.get('content'))
+                else: continue
+                sid=session; when=r.get('created_at'); rid=r.get('step_index')
+            else:
+                cwd = r.get('cwd') or r.get('project')
+                role = r.get('role')
+                s = text(r.get('text'))
+                sid = r.get('session')
+                when = r.get('timestamp')
+                rid = r.get('id')
+                if role not in ('user', 'assistant') or not sid:
+                    stats['unsupported_rows'] += 1
+                    continue
+            if not s.strip():
+                continue
+            stamp = timestamp(when)
+            if stamp is None:
+                stats['missing_timestamp'] += 1
+                continue
+            s = clean(s)
+            if not s:
+                stats['excluded_context'] += 1
+                continue
+            src = str(r.get('source') or 'export') if source == 'export' else source
+            row = (src, str(sid), stamp, role, s, str(rid or line_no))
+            yield row + (cwd,) if metadata else row
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument('--year', type=int, default=2026)
+    p.add_argument('--out', type=Path, required=True)
+    p.add_argument('--export', type=Path, action='append', default=[])
+    p.add_argument('--claude-home', type=Path, action='append', default=[])
+    p.add_argument('--codex-home', type=Path, action='append', default=[])
+    p.add_argument('--antigravity-home', type=Path, action='append', default=[])
+    p.add_argument('--exclude-home', type=Path, action='append', default=[], help='Exclude a profile root and nested profiles (repeatable)')
+    p.add_argument('--no-defaults', action='store_true')
+    p.add_argument('--evidence', action='store_true', help='Opt in to a local, redacted but potentially sensitive sample')
+    from context_engine import Archive, options
+    options(p)
+    a = p.parse_args()
+    if a.explore and not a.evidence:
+        p.error('--explore requires --evidence')
+    archive = Archive() if a.evidence else None
+
+    issues = collections.Counter()
+    files, coverage, searched = inventory(a, issues)
+
+    seen, days, sessions = set(), set(), set()
+    monthly, sources, roles, phrases = collections.Counter(), collections.Counter(), collections.Counter(), collections.Counter()
+    language_counter = collections.Counter()
+    metrics = Metrics()
+    coding = CodingMetrics(a.year)
+    samples = collections.defaultdict(list)
+    correction_samples = collections.defaultdict(list)
+    last_visible = {}
+    conversations = collections.defaultdict(list)
+    source_ranges = {}
+    first = last = None
+    parsed_files = 0
+
+    for (source, path), profile in sorted(files.items(), key=lambda i: str(i[0])):
+        try:
+            if not a.explore:
+                coding.scan(path,source,timestamp)
+            for src, sid, stamp, role, s, rid, cwd in parse(path, source, issues, metadata=True):
+                if stamp.year != a.year:
+                    continue
+                key = hashlib.sha256(f'{src}|{sid}|{stamp.isoformat()}|{role}|{s}'.encode()).hexdigest()
+                if key in seen:
+                    issues['duplicate'] += 1
+                    continue
+                seen.add(key)
+                if archive is not None:
+                    archive.add(src, sid, stamp.isoformat(), role, s, cwd, key)
+                if a.explore:
+                    continue
+                roles[role] += 1
+                if a.evidence:
+                    conversations[src,sid].append((stamp, role, s[:480]))
+                scope=source_ranges.setdefault(src, {'first':stamp.isoformat(),'last':stamp.isoformat(),'user':0,'assistant':0})
+                scope['first']=min(scope['first'],stamp.isoformat());scope['last']=max(scope['last'],stamp.isoformat());scope[role]+=1
+                if role != 'user':
+                    if a.evidence: last_visible[(src,sid)]=s[:480]
+                    continue
+                if a.evidence and REWORK.search(s) and (src,sid) in last_visible:
+                    b=correction_samples[src];b.append((key,{'source':src,'session':hashlib.sha256(sid.encode()).hexdigest()[:12],'turn':rid,'date':stamp.date().isoformat(),'preceding_visible_assistant_excerpt':last_visible[(src,sid)],'user_excerpt':s[:480],'note':'Explicit revision cue, not verified mistake.'}));b.sort(key=lambda t:t[0]);del b[6:]
+                if a.evidence: last_visible.pop((src,sid),None)
+                metrics.add(src, sid, stamp, s)
+                first = min(first, stamp) if first else stamp
+                last = max(last, stamp) if last else stamp
+                days.add(stamp.date().isoformat())
+                sessions.add((src, sid))
+                month = stamp.strftime('%Y-%m')
+                monthly[month] += 1
+                sources[src] += 1
+                lang = detect_language(s)
+                language_counter[lang] += 1
+                norm = re.sub(r'\s+', ' ', s.lower()).strip(' .!?')
+                if 2 <= len(norm.split()) <= 12 and len(norm) <= 110:
+                    phrases[norm] += 1
+                if a.evidence:
+                    bucket = samples[(src, month)]
+                    bucket.append((key, {'source': src, 'session': hashlib.sha256(sid.encode()).hexdigest()[:12], 'turn': rid, 'date': stamp.date().isoformat(), 'language': lang, 'text': s[:480]}))
+                    bucket.sort(key=lambda t: t[0])
+                    del bucket[5:]
+            parsed_files += 1
+            profile["files_parsed"] += 1
+        except OSError:
+            issues['unreadable_file'] += 1
+
+    if archive is not None:
+        archive.build()
+    if a.explore:
+        try:
+            result = archive.inspect(a)
+        except ValueError as exc:
+            p.error(str(exc))
+        print(json.dumps(dict(result=result, issues=dict(issues)), ensure_ascii=True))
+        return
+
+    dominant_language = 'unknown'
+    lang_mix = dict(language_counter)
+    total_langed = sum(language_counter.values())
+    if total_langed:
+        top_lang, top_count = language_counter.most_common(1)[0]
+        dominant_language = 'mixed' if top_lang == 'mixed' else top_lang
+        if top_count / max(1, total_langed) < 0.55 and len(language_counter) > 1:
+            dominant_language = 'mixed'
+
+    notes = [
+        'Counts describe parsed records, not all activity.',
+        'UTC dates.',
+        'Codex matches identical event and response messages once within 5 seconds and 24 lines. Delayed or edited mirrors may duplicate.',
+        'Antigravity native explicit transcript records or normalized export; SQLite-only sessions not parsed.',
+        'Partial native token metrics in coding_metrics; not billing or quota.',
+        'Redaction is best effort.',
+        'dominant_language is heuristic and intended primarily for Russian/English/mixed routing.'
+    ]
+
+    telemetry=coding.result()
+    share_metrics = metrics.result()
+    share_metrics.update(telemetry.pop("share_metrics"))
+    if phrases and max(phrases.values()) > 1:
+        share_metrics['most_repeated_short_prompt_count'] = max(phrases.values())
+    out = {
+        'year': a.year,
+        'time_basis': 'UTC',
+        'coverage': coverage,
+        'profile_search_dirs': searched,
+        'files_parsed': parsed_files,
+        'issues': dict(issues),
+        'date_range': [first.isoformat(), last.isoformat()] if first else None,
+        'user_turns': roles['user'],
+        'assistant_records': roles['assistant'],
+        'sessions_with_user_turns': len(sessions),
+        'active_days': len(days),
+        'monthly_user_turns': dict(sorted(monthly.items())),
+        'sources_user_turns': dict(sources),
+        'dominant_language': dominant_language,
+        'language_mix': lang_mix,
+        'share_metrics': share_metrics,
+        'coding_metrics': telemetry,
+        'observed_source_ranges':source_ranges,
+        'notes': notes,
+    }
+
+    a.out.mkdir(parents=True, exist_ok=True)
+    out[FIELD] = checksum(out)
+    (a.out / 'stats.json').write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding='utf-8')
+    if a.evidence:
+        repeats = [{'text': k, 'count': v} for k, v in phrases.most_common(25) if v > 1]
+        (a.out/'repeated-phrases.json').write_text(json.dumps(repeats,ensure_ascii=False,indent=2),encoding='utf-8')
+        (a.out/'portrait.json').write_text(json.dumps(archive.portrait(),ensure_ascii=False,indent=2),encoding='utf-8')
+        (a.out/'project-months.json').write_text(json.dumps(archive.project_months(),indent=2),encoding='utf-8')
+        # Keep adjacent exchanges together. Select across months and providers,
+        # including follow-ups to recurrent phrases, not only isolated prompts.
+        windows = collections.defaultdict(list)
+        frequent = {s for s,n in phrases.most_common(12) if n > 1}
+        for (src,sid), rows in conversations.items():
+            rows.sort(key=lambda row: row[0])
+            users = [i for i,row in enumerate(rows) if row[1] == 'user']
+            for pos,i in enumerate(users):
+                stamp,_,s = rows[i]
+                norm = re.sub(r'\s+', ' ', s.lower()).strip(' .!?')
+                repeat = norm in frequent and pos+1 < len(users)
+                bucket = windows[src,stamp.strftime('%Y-%m'),repeat]
+                key = hashlib.sha256(f'{src}|{sid}|{stamp}'.encode()).hexdigest()
+                left = users[max(0,pos-1)]
+                right = users[pos+2] if pos+2 < len(users) else len(rows)
+                indices = sorted({left, i, *users[pos+1:pos+2], *range(max(left,i-1),min(right,i+3)),right-1})
+                excerpt = [{'time':rows[j][0].isoformat(),'role':rows[j][1],'text':rows[j][2]} for j in indices]
+                bucket.append((key,dict(source=src,session=hashlib.sha256(sid.encode()).hexdigest()[:12],turns=excerpt)))
+                bucket.sort(key=lambda pair: pair[0])
+                del bucket[4:]
+        scenes = [scene for group in windows.values() for _,scene in group]
+        (a.out/'scenes.json').write_text(json.dumps(scenes,ensure_ascii=False,indent=2),encoding='utf-8')
+        groups = [v for _, v in sorted(samples.items())]
+        ordered = [g[i][1] for i in range(5) for g in groups if i < len(g)][:72]
+        (a.out / 'evidence.json').write_text(json.dumps(ordered, ensure_ascii=False, indent=2), encoding='utf-8')
+        cases=[v for src,b in sorted(correction_samples.items()) for _,v in b][:18]
+        (a.out/'revision-evidence.json').write_text(json.dumps(cases,ensure_ascii=False,indent=2),encoding='utf-8')
+    print(f'Parsed {parsed_files} files; {roles["user"]} user records. Outputs: {a.out.resolve()}')
+
+
+if __name__ == '__main__':
+    main()
