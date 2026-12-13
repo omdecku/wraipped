@@ -423,7 +423,8 @@ def _verify_rpg(s, stats, require, fixed_keys):
         require(a.get('autopilot', 0) <= a.get('wild_tools', 0) <= n)
         require(n <= stats['coding_metrics']['events_by_source'].get(f, {}).get('tool_calls', 0))
         require(not a.get('commands') or cat.get('Shell'))
-        require(a.get('plugins', 0) <= a.get('skills', 0) <= a.get('skill_runs', 0) <= cat.get('Skill', 0))
+        require(a.get('plugins', 0) <= a.get('skills', 0) <= a.get('skill_runs', 0) <=
+                sum(cat.get(k, 0) for k in ('Skill', 'Read', 'Shell')))
         require(a.get('plans', 0) <= ns and all(v <= ns for v in a.get('surfaces', {}).values()))
         require(a.get('scheduled', 0) <= n)
         require(max(a.get('longest_turn_ms', 0), a.get('wild_ms', 0)) <=

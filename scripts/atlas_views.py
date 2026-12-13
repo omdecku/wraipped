@@ -187,11 +187,20 @@ def presentation(scene,s,year,ru):
         foot=pick('Доступные вызовы Edit и Write: ','Observed Edit and Write calls: ')+fmt(observed['candidates'])
     elif scene=='toolkit':
         skill=x.get('skills',{})
-        if not skill.get('confirmed'):return
-        hero=fmt(skill['confirmed']);unit=pick('подтверждённых запусков','confirmed activations')
+        total=skill.get('confirmed',0)+skill.get('soft',0)
+        if not total:return
+        soft=skill.get('soft',0)
+        hero=fmt(total)
+        unit=(pick('вызовов и чтений скиллов','skill calls & reads') if soft else
+              pick('подтверждённых запусков','confirmed activations'))
         kicker=pick('Скиллы','Skills')
         title=pick('Кто в основе?','The starting lineup.')
-        body=pick('В Claude Code в дело пошли разные скиллы: ','Distinct Claude Code skills: ')+fmt(skill['distinct'])+'.'
+        sources=skill.get('by_source')
+        if sources:
+            who=' · '.join(NAMES[k] for k in ('claude','codex','antigravity') if sources.get(k))
+            body=pick(f'Разных скиллов ({who}): ',f'Distinct skills ({who}): ')+fmt(skill['distinct'])+'.'
+        else:
+            body=pick('В Claude Code в дело пошли разные скиллы: ','Distinct Claude Code skills: ')+fmt(skill['distinct'])+'.'
         for name,n in ranked(skill['leaders']):add(name,fmt(n),n)
     else:return
     return (kicker,title,body),(hero,unit,rows,tags,foot)
@@ -211,10 +220,25 @@ def evidence(s,ru):
         lines.append((f"Код: {c['changes']} наблюдаемых правок из {c['candidates']} вызовов Edit/Write в Claude Code. Только успешный результат с тем же ID, строки +/− в structuredPatch или строки созданного файла. Учитываем исходные расширения из atlas.EXT; не включаем обычные документы, данные, конфигурации и известные каталоги сборки. Убираем одинаковые ID и совпадающие отпечатки пути и правки. Разные правки могут вновь менять те же строки. Это объём наблюдаемых изменений, включая комментарии и пустые строки, а не итоговый код в Git."
                       if ru else f"Code: {c['changes']} confirmed changes from {c['candidates']} Claude Code edit/write calls. Match successful results by ID, count patch +/- lines or lines of created source files, restrict extensions to atlas.EXT, deduplicate identical changes on the same target. Gross activity including comments and whitespace, not net Git growth."))
     sk=x.get('skills',{})
-    if sk.get('confirmed'):
-        tried=s['rpg']['agents']['claude']['skill_runs']
-        lines.append((f"Скиллы: {sk['confirmed']} из {tried} вызовов Skill в Claude Code. Идентификатор вызова, метка запуска и допустимое имя должны совпасть. Повторный ответ не добавляет запуск. Упоминания, установки и одни только попытки не учитываются."
-                      if ru else f"Skills: {sk['confirmed']} of {tried} Claude Code Skill calls with matching result, activation marker and safe identifier. No mentions, installs or mere attempts."))
+    sk_total=sk.get('confirmed',0)+sk.get('soft',0)
+    if sk_total:
+        soft=sk.get('soft',0)
+        if soft:
+            from signal_cards import NAMES
+            sources=sk.get('by_source',{})
+            who=', '.join(NAMES[k] for k in ('claude','codex','antigravity') if sources.get(k))
+            parts=[]
+            if sk.get('confirmed'):
+                parts.append(f"{sk['confirmed']} подтверждённых вызовов Skill в Claude Code" if ru else
+                             f"{sk['confirmed']} confirmed Claude Code Skill calls")
+            parts.append(f"{soft} чтений SKILL.md / вызовов ({who})" if ru else
+                         f"{soft} SKILL.md reads / skill calls ({who})")
+            lines.append((f"Скиллы: {sk_total} ({' + '.join(parts)}). Для мягких чтений исключены сессии, где этот же SKILL.md редактировался. Упоминания в тексте и установки не учитываются."
+                          if ru else f"Skills: {sk_total} ({' + '.join(parts)}). Soft SKILL.md reads exclude sessions that edited that same SKILL.md. No text mentions or installs."))
+        else:
+            tried=s['rpg']['agents']['claude']['skill_runs']
+            lines.append((f"Скиллы: {sk['confirmed']} из {tried} вызовов Skill в Claude Code. Идентификатор вызова, метка запуска и допустимое имя должны совпасть. Повторный ответ не добавляет запуск. Упоминания, установки и одни только попытки не учитываются."
+                          if ru else f"Skills: {sk['confirmed']} of {tried} Claude Code Skill calls with matching result, activation marker and safe identifier. No mentions, installs or mere attempts."))
     v=s['rpg']['estimate']['agents']['claude']
     if v['priced']:
         lines.append((f"Эквивалент: Claude Code, {v['priced']} записей с тарифом, {v['excluded']} исключено. Стандартные глобальные цены Anthropic на {PRICE_AS_OF}: вход, запись в кэш на 5 минут и 1 час, чтение из кэша, выход. Противоречивые счётчики, неизвестные сроки записи, модели и явно нестандартные режимы исключены. Если режим не указан, применяется обычный прайс для сравнения. Отдельная плата за инструменты, налоги, скидки, подписки, Codex и Antigravity не учтены. Эквивалент не означает оплату. "
@@ -255,29 +279,45 @@ def marks(scene,s,year,ru):
 
 
 def skill_detail(signal,ru):
+    from signal_cards import NAMES
     x=signal.get('_atlas',{}).get('skills')
-    if not x or not x['confirmed']:
+    k=(x.get('confirmed',0)+x.get('soft',0)) if x else 0
+    if not k:
         raise ValueError('No verified skill activations for a ranking')
-    k,n=x['confirmed'],x['distinct']
-    summary=(f'Claude Code · {k} подтверждённых запусков. Разных скиллов: {n}.' if ru else
-             f'Claude Code · {k} confirmed activations across {n} skills.')
+    n=x['distinct'];soft=x.get('soft',0)
+    sources=x.get('by_source')
+    who=' · '.join(NAMES[s] for s in ('claude','codex','antigravity') if sources.get(s)) if sources else 'Claude Code'
+    if soft:
+        summary=(f'{who} · {k} вызовов и чтений скиллов. Разных скиллов: {n}.' if ru else
+                 f'{who} · {k} skill activations & reads across {n} skills.')
+        label=f'{k} {form(k,"вызов","вызова","вызовов")}. Что в топе?' if ru else f'{k} skill calls. Most used?'
+    else:
+        summary=(f'Claude Code · {k} подтверждённых запусков. Разных скиллов: {n}.' if ru else
+                 f'Claude Code · {k} confirmed activations across {n} skills.')
+        label=f'{k} {form(k,"запуск","запуска","запусков")}. Что в топе?' if ru else f'{k} activations. Most used?'
     ranking='\n'.join(f'{i}. {name}  ×{count}' for i,(name,count) in enumerate(
         sorted(x['leaders'].items(),key=lambda row:(-row[1],row[0])),1))
-    return dict(mode='receipt',label=(f'{k} {form(k,"запуск","запуска","запусков")}. Что в топе?' if ru else f'{k} activations. Most used?'),
-                sections=[dict(title=summary,text=ranking)])
+    return dict(mode='receipt',label=label,sections=[dict(title=summary,text=ranking)])
 
 
 def skill_recap(signal,ru):
-    from signal_cards import _number
+    from signal_cards import _number, NAMES
     x=signal.get('_atlas',{}).get('skills')
-    if not x or not x['confirmed']:
+    k=(x.get('confirmed',0)+x.get('soft',0)) if x else 0
+    if not k:
         raise ValueError('No verified skill activations for a ranking')
-    k,n=x['confirmed'],x['distinct']
+    n=x['distinct'];soft=x.get('soft',0)
     fmt=lambda v:_number(v,ru)
     leaders=sorted(x['leaders'].items(),key=lambda row:(-row[1],row[0]))[:5]
     top=max(1,leaders[0][1]) if leaders else 1
-    meta=(f'{form(k,"запуск","запуска","запусков")} · {fmt(n)} {form(n,"разный скилл","разных скилла","разных скиллов")} · Claude Code'
-          if ru else f'{"activation" if k==1 else "activations"} · {fmt(n)} {"skill" if n==1 else "skills"} · Claude Code')
+    sources=x.get('by_source')
+    who=' · '.join(NAMES[s] for s in ('claude','codex','antigravity') if sources.get(s)) if sources else 'Claude Code'
+    if soft:
+        meta=(f'{form(k,"вызов","вызова","вызовов")} · {fmt(n)} {form(n,"разный скилл","разных скилла","разных скиллов")} · {who}'
+              if ru else f'{"call" if k==1 else "calls"} · {fmt(n)} {"skill" if n==1 else "skills"} · {who}')
+    else:
+        meta=(f'{form(k,"запуск","запуска","запусков")} · {fmt(n)} {form(n,"разный скилл","разных скилла","разных скиллов")} · Claude Code'
+              if ru else f'{"activation" if k==1 else "activations"} · {fmt(n)} {"skill" if n==1 else "skills"} · Claude Code')
     return dict(count=fmt(k),meta=meta,
                 rows=[(name,fmt(count),count/top) for name,count in leaders])
 

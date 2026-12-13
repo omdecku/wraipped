@@ -230,4 +230,69 @@ class Atlas(unittest.TestCase):
         data['atlas']['skills']['confirmed']=6
         with self.assertRaises(ValueError):verified_stats(data,2026)
 
+    def test_multi_agent_soft_and_strict_skills_tally_bind_and_render(self):
+        native=SignalNative(2026)
+        # Claude: 1 strict Skill launch + 1 soft Read of SKILL.md + 1 edited SKILL.md (excluded)
+        line(native,'c1',1,'assistant',[call('k1','Skill',skill='deep-dive'),
+                                        call('k2','Read',file_path='/u/.agents/skills/research/SKILL.md'),
+                                        call('k3','Read',file_path='/u/.agents/skills/drafting/SKILL.md'),
+                                        call('k4','Edit',file_path='/u/.agents/skills/drafting/SKILL.md')])
+        line(native,'c1',2,'user',[reply('k1','Launching skill: deep-dive',False)])
+        # Codex: 1 read_file + 1 cat SKILL.md + 1 secret-named skill (excluded from Atlas)
+        for sec,cid,name,args in [
+            (3,'cx1','read_file',{'path':'/u/.codex/skills/deep-dive/SKILL.md'}),
+            (4,'cx2','exec_command',{'cmd':'cat ~/.agents/skills/context7-mcp/SKILL.md'}),
+            (5,'cx3','read_file',{'path':'/u/.codex/skills/api_key/SKILL.md'}),
+        ]:
+            row={'type':'response_item','timestamp':t(sec).isoformat(),
+                 'payload':{'type':'function_call','call_id':cid,'name':name,'arguments':json.dumps(args)}}
+            native.feed('codex','x1',t(sec),row,row['payload'])
+        # Antigravity: 2 distinct sessions with same step_index (must not collide!) + invoke_skill
+        for sid,path in [('a1',r'C:\u\.agents\skills\generative_ui\SKILL.md'),
+                         ('a2',r'C:\u\.agents\skills\deep-dive\SKILL.md')]:
+            row={'type':'PLANNER_RESPONSE','source':'MODEL','created_at':t(6).isoformat(),'step_index':2,
+                 'tool_calls':[{'name':'read_file','args':{'Path':path}}]}
+            native.feed('antigravity',sid,t(6),row,{})
+        row_inv={'type':'PLANNER_RESPONSE','source':'MODEL','created_at':t(7).isoformat(),'step_index':3,
+                 'tool_calls':[{'name':'invoke_skill','args':{'SkillName':'lplan'}}]}
+        native.feed('antigravity','a1',t(7),row_inv,{})
+
+        prompts={('claude','c1'):[t(0)],('codex','x1'):[t(0)],
+                 ('antigravity','a1'):[t(0)],('antigravity','a2'):[t(0)]}
+        per,_,_=native.result(prompts,dt.timezone.utc)
+        out=native.atlas_probe.tally(prompts,native)
+        self.assertEqual(out['skills'],{
+            'confirmed':1, 'soft':6, 'distinct':5,
+            'leaders':{'deep-dive':3,'context7-mcp':1,'generative_ui':1,'lplan':1,'research':1},
+            'by_source':{'claude':2,'codex':2,'antigravity':3},
+        })
+        signal={'version':2,'rpg':{'agents':per,'estimate':estimate(0,0)}}
+        ext={'version':1,'activity':atlas.activity(prompts,native),**out,'receipt':None}
+        bound=atlas.bind(signal,ext)
+        self.assertTrue(available('toolkit',bound))
+        text,print_=av.presentation('toolkit',bound,2026,True)
+        self.assertEqual(print_[0],'7')
+        self.assertIn('Codex',text[2]);self.assertIn('Antigravity',text[2])
+        recap=av.skill_recap(bound,True)
+        self.assertEqual(recap['count'],'7')
+        self.assertIn('Antigravity',recap['meta'])
+        detail=av.skill_detail(bound,True)
+        self.assertIn('Codex',detail['sections'][0]['title'])
+        ev=av.evidence(bound,True)
+        self.assertIn('чтений SKILL.md',ev)
+        # Soft-only (confirmed == 0) still works for toolkit & recap
+        soft_only={'version':2,'_atlas':{'skills':{'confirmed':0,'soft':2,'distinct':1,
+                   'leaders':{'lplan':2},'by_source':{'codex':2}}},
+                   'rpg':{'agents':{'claude':{},'codex':{'skills':1,'skill_runs':2},'antigravity':{}},
+                          'estimate':estimate(0,0)}}
+        self.assertTrue(available('toolkit',soft_only))
+        self.assertEqual(av.skill_recap(soft_only,False)['count'],'2')
+        # Bind rejects tampered by_source / secret name
+        bad_bs={**ext,'skills':{**out['skills'],'by_source':{'claude':2,'codex':2,'antigravity':99}}}
+        with self.assertRaises(ValueError): atlas.bind(signal,bad_bs)
+        self.assertFalse(atlas.safe_name('api_key'))
+        self.assertFalse(atlas.safe_name('sk_live'))
+        self.assertTrue(atlas.safe_name('context7-mcp'))
+        self.assertTrue(atlas.safe_name('generative_ui'))
+
 if __name__=='__main__':unittest.main()

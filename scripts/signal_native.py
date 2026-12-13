@@ -80,6 +80,10 @@ COMMANDS = frozenset((*_COMMANDS.values(), 'other',
 _ASSIGN = re.compile(r'(?:(?:\$env:)?[A-Za-z_][A-Za-z0-9_]*)=')
 _TOOL_RESPONSE = re.compile(r'^Success\. Updated the following files:\s*$', re.M)
 _TOOL_FAILURE = re.compile(r'^(?:Process exited with code (?!0\b)\d+|apply_patch verification failed:|Failed to apply patch\b)', re.M)
+_SKILL_PATH = re.compile(r'(?i)(?:^|[/\\])skills[/\\]([a-z0-9][a-z0-9_-]{0,36})[/\\]SKILL\.md\Z')
+_PATCH_FILE = re.compile(r'^\*\*\* (?:Add|Update|Delete) File:\s*(.+?)\s*$', re.M)
+_READ_CMDS = frozenset(('cat', 'head', 'tail', 'less', 'more', 'nl', 'type', 'get-content', 'gc', 'sed'))
+_REDIRECT_OUT = re.compile(r'(?<!2)>(?!&)')
 _GAP = timedelta(minutes=10)
 
 
@@ -169,7 +173,7 @@ def _command_segments(line):
     return segments
 
 
-def _command_label(words):
+def _exec_index(words):
     i = 0
     while i < len(words):
         word = words[i]
@@ -189,6 +193,11 @@ def _command_label(words):
             i += 2
         else:
             break
+    return i
+
+
+def _command_label(words):
+    i = _exec_index(words)
     if i >= len(words):
         return 'other'
     name = words[i].lower()
@@ -204,11 +213,42 @@ def _command_label(words):
 def shell_labels(command):
     if not isinstance(command, str) or not command:
         return ()
-    line = re.split(r'[\r\n]', command[:8192], 1)[0].strip()
+    line = re.split(r'[\r\n]', command[:8192], maxsplit=1)[0].strip()
     if not line:
         return ()
     segs = _command_segments(line)
     return tuple(_command_label(words) for words in segs) or ('other',)
+
+
+def _skill_from_path(path):
+    if not isinstance(path, str) or not path or len(path) > 1024:
+        return None
+    m = _SKILL_PATH.search(path.strip().strip('"\''))
+    return m.group(1).lower() if m else None
+
+
+def _skill_from_shell(command):
+    if not isinstance(command, str) or not command:
+        return None
+    line = re.split(r'[\r\n]', command[:8192], maxsplit=1)[0].strip()
+    if not line or _REDIRECT_OUT.search(line):
+        return None
+    for words in _command_segments(line):
+        i = _exec_index(words)
+        if i >= len(words):
+            continue
+        exe = words[i].lower()
+        if exe.endswith('.exe'):
+            exe = exe[:-4]
+        if exe not in _READ_CMDS:
+            continue
+        if exe == 'sed' and any(w == '-i' or w.startswith(('-i', '--in-place')) for w in words[i + 1:]):
+            continue
+        for token in words[i + 1:]:
+            label = _skill_from_path(token) or ('=' in token and _skill_from_path(token.split('=', 1)[1]))
+            if label:
+                return label
+    return None
 
 
 def _args(tool):
@@ -287,6 +327,8 @@ class _Trace:
     def __init__(self):
         self.calls = {}
         self.responses = {}
+        self.skill_reads = {}
+        self.edited_skills = set()
         self.ag_aliases = {}
         self.ag_conflicts = set()
         self.ticks = set()
@@ -304,18 +346,41 @@ class _Trace:
             return
         name = tool.get('name')
         tool_group = category(name)
-        args = _args(tool) if tool_group in ('Shell', 'Skill') or (
-            source == 'codex' and name == 'apply_patch' and 'input' not in tool) else {}
+        args = _args(tool) if tool_group in ('Shell', 'Skill', 'Read', 'Edit', 'Write') else {}
         command = args.get('cmd', args.get('command', args.get('CommandLine')))
         cmds = shell_labels(command) if tool_group == 'Shell' else ()
-        patch = (patch_lines(tool.get('input', args.get('patch'))) if source == 'codex'
-                 and name == 'apply_patch' else (0, 0, 0))
+        raw_patch = tool.get('input', args.get('patch')) if source == 'codex' and name == 'apply_patch' else None
+        patch = patch_lines(raw_patch) if raw_patch is not None else (0, 0, 0)
         skill_label = args.get('skill', args.get('skill_name', args.get('SkillName')))
         skill = _identity(skill_label) if tool_group == 'Skill' and isinstance(skill_label, str) else None
         # A known Claude qualified skill is evidence of a plugin namespace, not of installation.
         plugin = (_identity(skill_label.split(':', 1)[0]) if skill is not None and source == 'claude'
                   and isinstance(skill_label, str) and re.fullmatch(r'[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+', skill_label)
                   else None)
+        if tool_group in ('Edit', 'Write'):
+            for field in ('file_path', 'Path', 'TargetFile', 'AbsolutePath', 'path'):
+                edited = _skill_from_path(args.get(field))
+                if edited:
+                    self.edited_skills.add(edited)
+            if isinstance(raw_patch, str) and len(raw_patch) <= 8_000_000:
+                for m in _PATCH_FILE.finditer(raw_patch):
+                    edited = _skill_from_path(m.group(1))
+                    if edited:
+                        self.edited_skills.add(edited)
+        elif tool_group == 'Read':
+            start_line = args.get('StartLine', args.get('offset'))
+            if not (type(start_line) is int and start_line > 1):
+                for field in ('file_path', 'Path', 'AbsolutePath', 'path'):
+                    soft = _skill_from_path(args.get(field))
+                    if soft:
+                        prior_soft = self.skill_reads.get(key)
+                        self.skill_reads[key] = soft if prior_soft in (None, soft) else ''
+                        break
+        elif tool_group == 'Shell':
+            soft = _skill_from_shell(command)
+            if soft:
+                prior_soft = self.skill_reads.get(key)
+                self.skill_reads[key] = soft if prior_soft in (None, soft) else ''
         current = (stamp, tool_group, name == 'Bash', cmds, patch, skill, plugin, name == 'CronCreate')
         prior = self.calls.get(key)
         if prior is None:
@@ -435,6 +500,9 @@ class SignalNative:
                 if key is None:
                     continue
                 result = _mapping(row.get('toolUseResult')) if len(tool_results) == 1 else {}
+                edited = _skill_from_path(result.get('filePath'))
+                if edited:
+                    trace.edited_skills.add(edited)
                 ok = block.get('is_error', False) is False
                 item = (_claude_diff(result) if ok else (0, 0, 0),
                         _identity(result.get('id', result.get('jobId'))) if ok else None, ok)
@@ -566,6 +634,11 @@ class SignalNative:
                 if skill:
                     u['skills'].add(skill)
                     c['skill_runs'] += 1
+                else:
+                    soft = trace.skill_reads.get(key)
+                    if soft and soft not in trace.edited_skills and (key not in trace.responses or trace.responses[key][2]):
+                        u['skills'].add(_identity(soft))
+                        c['skill_runs'] += 1
                 if plugin:
                     u['plugins'].add(plugin)
                 diff, creation_id, ok = trace.responses.get(key, ((0, 0, 0), None, False))

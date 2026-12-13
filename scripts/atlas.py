@@ -4,12 +4,12 @@ import datetime as dt
 from hashlib import sha256
 import json
 import re
-from signal_native import _identity, _mapping, _array, _args, _claude_diff, _milliseconds, _GAP
+from signal_native import _identity, _mapping, _array, _args, _claude_diff, _milliseconds, _GAP, category
 
 # Deliberately narrow. Exclude prose, data, config, notebooks and minified/vendor files.
 EXT = frozenset('py pyw js jsx mjs cjs ts tsx mts cts css scss less html htm vue svelte astro rs go java kt kts c cc cpp cxx h hpp cs fs swift m mm php rb sh bash ps1 lua r pl sql dart scala ex exs erl elm zig hs clj'.split())
-LABEL = re.compile(r'[a-z][a-z-]{1,30}(?::[a-z][a-z-]{1,30})?\Z')
-SECRET = re.compile(r'(?:^|[:-])(?:key|api-key|token|password|secret|auth|sk|ghp|bearer)(?:-|:|$)')
+LABEL = re.compile(r'[a-z][a-z0-9_-]{1,30}(?::[a-z][a-z0-9_-]{1,30})?\Z')
+SECRET = re.compile(r'(?:^|[:_-])(?:key|api[-_]key|token|password|secret|auth|sk|ghp|bearer)(?:[-_:]|$)')
 
 
 def safe_name(label):
@@ -43,12 +43,41 @@ def _effect(result):
 
 
 class Probe:
-    """Extra Claude observations join the existing foreground ID gates; no text search."""
+    """Extra native observations join the existing foreground ID gates; no text search."""
     def __init__(self):
-        self.labels, self.effects, self.activations = {}, {}, {}
+        self.labels, self.soft_labels, self.effects, self.activations = {}, {}, {}, {}
+
+    def _record_soft(self, k, label):
+        value = label.lower() if isinstance(label, str) and safe_name(label.lower()) else None
+        if k in self.soft_labels and self.soft_labels[k] != value:
+            value = None
+        self.soft_labels[k] = value
 
     def feed(self, src, sid, stamp, row, year):
-        if (src != 'claude' or not stamp or stamp.year != year or row.get('isSidechain')
+        if not stamp or stamp.year != year:
+            return
+        if src == 'codex':
+            if row.get('type') != 'response_item':
+                return
+            p = _mapping(row.get('payload'))
+            if p.get('type') in ('function_call', 'custom_tool_call') and category(p.get('name')) == 'Skill':
+                key = _identity(p.get('call_id') or None)
+                if key is not None:
+                    args = _args(p)
+                    self._record_soft((src, sid, key), args.get('skill', args.get('skill_name', args.get('SkillName'))))
+            return
+        if src == 'antigravity':
+            if row.get('type') == 'PLANNER_RESPONSE' and row.get('source') == 'MODEL':
+                step = _identity(row.get('step_index'))
+                if step is None:
+                    return
+                for index, tool in enumerate(_array(row.get('tool_calls'))):
+                    if isinstance(tool, dict) and category(tool.get('name')) == 'Skill':
+                        args = _args(tool)
+                        self._record_soft((src, sid, (step, index)),
+                                          args.get('skill', args.get('skill_name', args.get('SkillName'))))
+            return
+        if (src != 'claude' or row.get('isSidechain')
                 or row.get('isMeta') or row.get('isCompactSummary')):
             return
         blocks = _array(_mapping(row.get('message')).get('content'))
@@ -82,7 +111,7 @@ class Probe:
                 text = b.get('content')
                 if isinstance(text,list) and len(text)==1:
                     text = _mapping(text[0]).get('text')
-                m = re.fullmatch(r'Launching skill:\s*([a-z:-]{1,38})[ \r\n]*',text) if isinstance(text,str) and len(text)<=100 else None
+                m = re.fullmatch(r'Launching skill:\s*([a-z0-9_:-]{1,38})[ \r\n]*',text) if isinstance(text,str) and len(text)<=100 else None
                 if m or info.get('success') is True:
                     label = m[1] if m else info.get('commandName')
                     mark = _identity(label) if safe_name(label) else None
@@ -92,35 +121,68 @@ class Probe:
 
     def tally(self, prompts, native):
         # A conflicting or unsuccessful result suppresses an otherwise valid attempt.
-        code, skill = {}, {}
+        code, skill, soft_skill = {}, {}, {}
         candidates = set()
         for (src,sid),seq in prompts.items():
             tr = native.traces.get((src,sid))
-            if not tr or src!='claude' or not seq:
+            if not tr or not seq:
                 continue
             for key,call in tr.calls.items():
-                k = sid,key
-                if call[1] in ('Edit','Write'):
-                    candidates.add(key)
-                diff, _, ok = tr.responses.get(key,(None,None,False))
-                if not ok:
-                    continue
-                if call[1] == 'Skill':
-                    label = self.labels.get(k)
-                    if label and self.activations.get(k) == call[5] == _identity(label):
-                        skill[key] = label if skill.get(key,label) == label else None
-                elif call[1] in ('Edit','Write'):
-                    effect = self.effects.get(k)
-                    if effect and effect[1] == diff:
-                        code[key] = effect if code.get(key,effect) == effect else None
+                if src == 'claude':
+                    k = sid,key
+                    if call[1] in ('Edit','Write'):
+                        candidates.add(key)
+                    diff, _, ok = tr.responses.get(key,(None,None,False))
+                    if call[1] == 'Skill':
+                        if ok:
+                            label = self.labels.get(k)
+                            if label and self.activations.get(k) == call[5] == _identity(label):
+                                skill[key] = label if skill.get(key,label) == label else None
+                    elif call[1] in ('Edit','Write'):
+                        if ok:
+                            effect = self.effects.get(k)
+                            if effect and effect[1] == diff:
+                                code[key] = effect if code.get(key,effect) == effect else None
+                    else:
+                        soft = tr.skill_reads.get(key)
+                        if soft and soft not in tr.edited_skills and safe_name(soft) and (key not in tr.responses or tr.responses[key][2]):
+                            dk = (src, key)
+                            val = (src, soft)
+                            soft_skill[dk] = val if soft_skill.get(dk, val) == val else None
+                else:
+                    dk = (src, sid, key) if src == 'antigravity' else (src, key)
+                    if key in tr.responses and not tr.responses[key][2]:
+                        continue
+                    if call[1] == 'Skill':
+                        label = self.soft_labels.get((src, sid, key))
+                        if label:
+                            val = (src, label)
+                            soft_skill[dk] = val if soft_skill.get(dk, val) == val else None
+                    else:
+                        soft = tr.skill_reads.get(key)
+                        if soft and soft not in tr.edited_skills and safe_name(soft):
+                            val = (src, soft)
+                            soft_skill[dk] = val if soft_skill.get(dk, val) == val else None
         rows = dict(v for v in code.values() if v)
-        counts = Counter(v for v in skill.values() if v)
+        confirmed = [v for v in skill.values() if v]
+        soft_rows = [v for v in soft_skill.values() if v]
+        counts = Counter(confirmed)
+        counts.update(label for _, label in soft_rows)
+        skills_out = dict(confirmed=len(confirmed), distinct=len(counts),
+                          leaders=dict(sorted(counts.items(), key=lambda p:(-p[1],p[0]))[:5]))
+        if soft_rows:
+            by_src = Counter()
+            if confirmed:
+                by_src['claude'] += len(confirmed)
+            for s, _ in soft_rows:
+                by_src[s] += 1
+            skills_out['soft'] = len(soft_rows)
+            skills_out['by_source'] = {s: by_src[s] for s in ('claude', 'codex', 'antigravity') if by_src[s]}
         return {
             'code': dict(candidates=len(candidates), changes=len(rows),
                          added=sum(t[0] for t in rows.values()), removed=sum(t[1] for t in rows.values()),
                          created=sum(t[2] for t in rows.values())),
-            'skills': dict(confirmed=sum(counts.values()), distinct=len(counts),
-                           leaders=dict(sorted(counts.items(), key=lambda p:(-p[1],p[0]))[:5])),
+            'skills': skills_out,
         }
 
 
@@ -237,17 +299,30 @@ def bind(signal, extension, limits=None):
     counts(t,'union_ms overlap_ms span_ms')
     counts(c,'changes added removed created candidates')
     _require(t['span_ms']<=t['union_ms'] and bool(t['span_ms'])==bool(t['union_ms']))
-    src=signal['rpg']['agents']['claude']
+    agents=signal['rpg']['agents']
+    src=agents['claude']
     _require(c['created']<=c['changes']<=c['candidates']<=sum(src.get('categories',{}).get(n,0) for n in ('Edit','Write')))
     _require(c['added']<=src.get('added',0) and c['removed']<=src.get('removed',0))
     _require(c['changes'] or not (c['added'] or c['removed']))
-    exact(k,'confirmed distinct leaders')
+    _require(type(k) is dict and k.keys() in ({'confirmed','distinct','leaders'},
+                                              {'confirmed','distinct','leaders','soft','by_source'}))
     counts({x:k[x] for x in ('confirmed','distinct')},'confirmed distinct')
-    _require(k['distinct']<=k['confirmed']<=src.get('skill_runs',0) and k['distinct']<=src.get('skills',0))
+    if 'soft' in k:
+        _require(type(k['soft']) is int and 0<k['soft']<2**53)
+        total=k['confirmed']+k['soft']
+        bs=k['by_source']
+        _require(type(bs) is dict and bs and bs.keys()<={'claude','codex','antigravity'})
+        _require(all(type(n) is int and 0<n<=agents.get(f,{}).get('skill_runs',0) for f,n in bs.items()))
+        _require(sum(bs.values())==total and k['confirmed']<=bs.get('claude',0))
+        _require(k['distinct']<=total<=sum(a.get('skill_runs',0) for a in agents.values()))
+        _require(k['distinct']<=sum(a.get('skills',0) for a in agents.values()))
+    else:
+        total=k['confirmed']
+        _require(k['distinct']<=total<=src.get('skill_runs',0) and k['distinct']<=src.get('skills',0))
     leaders=k['leaders']
     _require(type(leaders) is dict and len(leaders)==min(5,k['distinct']))
     _require(all(safe_name(label) and type(n) is int and n>0 for label,n in leaders.items()))
-    _require(sum(leaders.values())<=k['confirmed'] and (k['distinct']>5 or sum(leaders.values())==k['confirmed']))
+    _require(sum(leaders.values())<=total and (k['distinct']>5 or sum(leaders.values())==total))
     if r is not None:
         exact(r,'provider proof cents start end days')
         _require(r['provider']=='anthropic.org.legacy' and isinstance(r['proof'],str)

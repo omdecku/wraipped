@@ -66,7 +66,8 @@ def available(scene, signal):
     if scene == 'artifacts':
         return bool(signal.get('_atlas',{}).get('code',{}).get('changes'))
     if scene == 'toolkit':
-        return bool(signal.get('_atlas',{}).get('skills',{}).get('confirmed'))
+        sk = signal.get('_atlas', {}).get('skills', {})
+        return bool(sk.get('confirmed', 0) + sk.get('soft', 0))
     if scene == 'habits' and signal['basis']['quick_family_switches']:
         return True
     keys = {'autopilot': ('autopilot',),

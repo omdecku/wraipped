@@ -2,7 +2,7 @@
 <p align="center"><strong>Your year coding with AI, including the part where the agent was wrong.</strong></p>
 <p align="center"><a href="#quick-start">Make yours</a> · <a href="#try-the-demo">Try the demo</a> · <a href="#privacy-and-coverage">Privacy</a></p>
 
-https://github.com/user-attachments/assets/7de758e3-8e94-401b-b08b-48e64da84481
+![WRAIPPED 2026 cover](docs/images/cover.webp)
 
 WRAIPPED turns local **Codex, Claude Code and Antigravity** sessions into a private
 year in review. A Python collector counts what happened. Your coding agent reads
@@ -65,25 +65,23 @@ From a local copy, run this single command. It uses only bundled synthetic data,
 needs no third-party packages, and never opens a personal session.
 
 ```bash
-python scripts/render.py examples/demo.json build/WRAIPPED.html --stats examples/demo-stats.json
+python -B examples/make_signal_demo.py --out signal-demo
 ```
 
-Open `build/WRAIPPED.html` in your browser. The matching Markdown is in the
+Open `signal-demo/WRAIPPED.html` in your browser. The matching Markdown is in the
 same folder. Use a fresh output folder if those filenames already exist.
-The [example guide](examples/_template.md) explains the 17 scenes and how to
-recompute the figures.
 
-### The night the roof camera discovered an eclipse
+### The quiet mode that texted at midnight
 
-![The agent calls a dark camera frame an eclipse. The developer identifies a pigeon. An expanded reply reveals that the pigeon moved.](docs/images/roast.webp)
+![Roast slide on acid lime with an original washer meme and expandable detail.](docs/images/roast.webp)
 
 ### Switch between monthly totals and daily averages
 
-![Fictional January through March activity: 1,650 messages across 135 sessions and 68 active days.](docs/images/activity.webp)
+![Fictional 2026 monthly activity on cobalt blue: 2,588 messages across 284 sessions and 199 active days.](docs/images/activity.webp)
 
 ### Share a poster without sharing the whole story
 
-![Share Studio with a synthetic summary, highlights, three aspect ratios and PNG download controls.](docs/images/studio.webp)
+![Share Studio with the SIGNAL Studio Dock, four export cards, aspect-ratio switcher, tilted fact stickers and PNG download controls.](docs/images/studio.webp)
 
 ## Privacy and coverage
 

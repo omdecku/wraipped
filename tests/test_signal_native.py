@@ -323,6 +323,42 @@ class NativeSignalTests(unittest.TestCase):
         self.assertEqual(sessions, {('codex','in-cohort',day):1})
         self.assertEqual(metrics.result({},OFFSET), ({'claude':{}, 'codex':{}, 'antigravity':{}}, {}, {}))
 
+    def test_soft_skill_reads_across_codex_antigravity_and_claude_exclude_edited_skills(self):
+        ag_rows = [
+            a(0, 'USER_INPUT', source='USER_EXPLICIT', content='Run deep dive'),
+            a(2, 'PLANNER_RESPONSE', source='MODEL', model='gemini-3-pro-preview', tool_calls=[
+                {'name': 'read_file', 'args': {'Path': r'C:\Users\me\.agents\skills\deep-dive\SKILL.md'}},
+                {'name': 'read_file', 'args': {'Path': r'C:\Users\me\.agents\skills\deep-dive\SKILL.md', 'StartLine': 201}},
+                {'name': 'view_file', 'args': {'AbsolutePath': r'C:\Users\me\.gemini\config\plugins\c7\skills\context7-mcp\SKILL.md'}},
+                {'name': 'read_file', 'args': {'Path': r'C:\Users\me\.agents\skills\authoring\SKILL.md'}},
+                {'name': 'edit_file', 'args': {'Path': r'C:\Users\me\.agents\skills\authoring\SKILL.md'}},
+                {'name': 'read_file', 'args': {'Path': r'E:\VC\wraipped\SKILL.md'}},
+            ]),
+        ]
+        codex_rows = [
+            d(0, 'event_msg', type='user_message', message='Use lplan'),
+            d(2, 'response_item', type='function_call', call_id='c1', name='read_file',
+              arguments=json.dumps({'path': '/home/u/.codex/skills/lplan/SKILL.md'})),
+            d(3, 'response_item', type='function_call', call_id='c2', name='exec_command',
+              arguments=json.dumps({'cmd': 'cat ~/.agents/skills/generative_ui/SKILL.md'})),
+            d(4, 'response_item', type='function_call', call_id='c3', name='exec_command',
+              arguments=json.dumps({'cmd': r'Get-Content "C:\Users\u\.agents\skills\deep-dive\SKILL.md"'})),
+            d(5, 'response_item', type='function_call', call_id='c4', name='exec_command',
+              arguments=json.dumps({'cmd': 'sed -i s/a/b/ ~/.agents/skills/sed-edit/SKILL.md'})),
+            d(6, 'response_item', type='function_call', call_id='c5', name='exec_command',
+              arguments=json.dumps({'cmd': 'cat ~/.agents/skills/missing-skill/SKILL.md'})),
+            d(7, 'response_item', type='function_call_output', call_id='c5', output={'exit_code': 1, 'output': 'not found'}),
+            d(8, 'response_item', type='function_call', call_id='c6', name='read_file',
+              arguments=json.dumps({'path': 'skills/patched-skill/SKILL.md'})),
+            d(9, 'response_item', type='custom_tool_call', call_id='c7', name='apply_patch',
+              input='*** Begin Patch\n*** Update File: skills/patched-skill/SKILL.md\n@@\n-a\n+b\n*** End Patch'),
+        ]
+        self.scan('antigravity', ag_rows, name='ag-soft')
+        self.scan('codex', codex_rows, name='cx-soft')
+        per = self.result()[0]
+        self.assertEqual((per['antigravity']['skills'], per['antigravity']['skill_runs']), (2, 2))
+        self.assertEqual((per['codex']['skills'], per['codex']['skill_runs']), (3, 3))
+
 
 if __name__ == '__main__':
     unittest.main()
