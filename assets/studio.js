@@ -230,7 +230,6 @@ const {shareUI,drawPreview,prepareX}=(()=>{
       c.restore();
     }
     function footer(color,credit=color,pad=40){
-      if(share.sample)text('DEMO · SYNTHETIC DATA',pad,h-37,wide?27:29,color,800,mono,'left',w*.45);
       text('github.com/omdecku/wraipped',w-pad,h-37,wide?22:24,credit,600,sans,'right',w*.43);
     }
     function list(items,x,y,width,height,fg,value,rule,face=sans,lead='',dotted=false){
@@ -870,8 +869,8 @@ const {shareUI,drawPreview,prepareX}=(()=>{
       const b=node('button','',fmt);b.dataset.format=fmt;b.onclick=()=>change(variant,fmt);
       choices.push(b);formats.append(b);
     }
-    for(const [label,action,key] of [[S.download,save,'download'],[S.share,copyImage,'share'],[S.copy,copy,'copy'],[S.post,post,'post']]){
-      const b=node('button',action===save?'primary':'','');
+    for(const [label,action,key] of [[S.share,copyImage,'share'],[S.download,save,'download'],[S.post,post,'post'],[S.copy,copy,'copy']]){
+      const b=node('button',action===copyImage?'primary':'','');
       b.append(mkIcon(icons[key]),node('span','',label));
       b.dataset.action=key;b.onclick=action;
       if(action===post){xButton=b;b.title=ru?'Подпись и PNG 16:9 для X':'Caption and 16:9 PNG for X'}

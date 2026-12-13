@@ -71,9 +71,9 @@ python -B examples/make_signal_demo.py --out signal-demo
 Open `signal-demo/WRAIPPED.html` in your browser. The matching Markdown is in the
 same folder. Use a fresh output folder if those filenames already exist.
 
-### The quiet mode that texted at midnight
+### Meet your coding archetype
 
-![Roast slide on acid lime with an original washer meme and expandable detail.](docs/images/roast.webp)
+![Your archetype slide: Agent Final Boss with an Epic rarity spirograph crest.](docs/images/archetype.webp)
 
 ### Switch between monthly totals and daily averages
 
