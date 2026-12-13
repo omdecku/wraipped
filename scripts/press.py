@@ -48,6 +48,8 @@ def polish(cards, ru, year=None):
         scene=c.get('insights')
         if not scene:
             continue
+        if not c.pop('_code_detail', False):
+            c.pop('detail', None)
         if scene=='heatmap' and year:
             head,text,_=av.calendar_copy(c['_signal'],year,ru)
             use(c,('Календарь',head,text),('Calendar',head,text))

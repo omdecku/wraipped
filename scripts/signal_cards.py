@@ -257,7 +257,7 @@ def _content(scene, s, year, ru):
         foot = ('Основание: ' if ru else 'Earned through: ') + ' + '.join(BADGES[k][0] for k in requirements) if requirements else ''
     else:
         hero = f'{len(s["badge_ids"])}/{len(BADGES)}'
-        unit = choose('Badges earned', 'Открытые значки')
+        unit = choose('Badges earned', 'Открытые бейджи')
         for code, (label, _, en, local) in BADGES.items():
             earned = code in s['badge_ids']
             row(('✓ ' if earned else '○ ') + label, choose(en, local), int(earned))

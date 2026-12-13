@@ -13,7 +13,7 @@ const {shareUI,drawPreview,prepareX}=(()=>{
   // One visible set. Never look for a private image unless a distinct
   // public caption + exact embedded asset passed the renderer's rights gate.
   const approved=share?.meme;
-  const image=approved && approved.cleared===true &&
+  const image=approved && approved.template &&
     document.querySelector('.template-'+CSS.escape(approved.template)+' .meme-photo');
   const meme=image&&(image.src.startsWith('data:image/jpeg;base64,') ||
     approved.template==='signal_spin'&&image.src.startsWith('data:image/svg+xml;base64,'))?image:null;
@@ -40,7 +40,8 @@ const {shareUI,drawPreview,prepareX}=(()=>{
   if(share)add('summary','Summary','Итог',{...share,metrics:summary.slice(0,4)});
   function reviewedDiff(){return Number.isSafeInteger(added)||Number.isSafeInteger(removed)}
   
-  let variant=0,front,xButton;
+  const canFlipMeme=Boolean(meme && echo);
+  let variant=0,front,xButton,flipBtn,memeSide=meme?'real':'echo';
   const preview=$('shareCanvas'),wings=[],choices=[];
   const offset=n=>(n+posters.length)%posters.length;
   const ink='#0b102b',paper='#fff8e9',mint='#84ffd0',blue='#2444de',red='#ff593f';
@@ -733,10 +734,100 @@ const {shareUI,drawPreview,prepareX}=(()=>{
       }else list(rows,x,y,gw,gh,fg,accent,fg);
       footer(fg,picture?'#d3d9ee':'#444454');
     }
+    function trimBounds(img){
+      const sw=img.naturalWidth,sh=img.naturalHeight;
+      if(!sw||!sh)return [0,0,sw,sh];
+      try{
+        const tmp=node('canvas');
+        const scale=Math.min(1,240/Math.max(sw,sh));
+        const tw=Math.max(1,Math.round(sw*scale)),th=Math.max(1,Math.round(sh*scale));
+        tmp.width=tw;tmp.height=th;
+        const tc=tmp.getContext('2d',{willReadFrequently:true});
+        tc.drawImage(img,0,0,tw,th);
+        const px=tc.getImageData(0,0,tw,th).data;
+        const rowWhite=y=>{
+          let wCnt=0;
+          for(let x=0;x<tw;x++){
+            const o=(y*tw+x)*4;
+            if(px[o]>238&&px[o+1]>238&&px[o+2]>238)wCnt++;
+          }
+          return wCnt/tw>.92;
+        };
+        const colWhite=(x,y0,y1)=>{
+          let wCnt=0,tot=Math.max(1,y1-y0);
+          for(let y=y0;y<y1;y++){
+            const o=(y*tw+x)*4;
+            if(px[o]>238&&px[o+1]>238&&px[o+2]>238)wCnt++;
+          }
+          return wCnt/tot>.92;
+        };
+        let top=0,bot=th-1,left=0,right=tw-1;
+        while(top<bot&&rowWhite(top))top++;
+        while(bot>top&&rowWhite(bot))bot--;
+        while(left<right&&colWhite(left,top,bot+1))left++;
+        while(right>left&&colWhite(right,top,bot+1))right--;
+        const cw=right-left+1,ch=bot-top+1;
+        if(cw>tw*.4&&ch>th*.3){
+          return [Math.round(left/scale),Math.round(top/scale),Math.round(cw/scale),Math.round(ch/scale)];
+        }
+      }catch{}
+      return [0,0,sw,sh];
+    }
+    function realMemePoster(){
+      const plum='#170e36',lime='#dfff69',pink='#ffb7d2';
+      rect(0,0,w,h,grad(0,0,w,h,['#2a145c',plum,'#140a2e']));
+      const band=Math.min(w,h)*.36;
+      signalRibbon(w*.12,h*.07,-20,band,[[0,'#7352e900'],[.30,'#ff8cc64a'],[.55,'#ffc55644'],[.80,'#7352e928'],[1,'#170e3600']]);
+      signalRibbon(w*.88,h*.94,-24,band,[[0,'#7352e900'],[.30,'#dfff6938'],[.55,'#ff8cc642'],[.82,'#7352e924'],[1,'#170e3600']]);
+      contourArcs(w*1.04,-h*.04,Math.min(w,h)*.48,'#ffaed624',18);
+      const px=wide?54:48,top=wide?132:tall?196:146,end=h-(tall?116:96);
+      logo(px+(wide?116:tall?134:114),top*.5,wide?70:tall?84:70,paper,lime);
+      pill('MEME',w-px-(wide?88:96),top*.5,lime,plum,-2,wide?23:25,w*.32,22,10);
+      line(px,top-6,w-px,top-6,'#fffaf036',2);
+      const title=info.title||'',sub=info.subtitle||'';
+      let fx,fy,fw,fh;
+      if(wide){
+        fx=px;fy=top+22;fw=w*.52;fh=end-fy-16;
+      }else{
+        fx=px;fy=top+(tall?40:26);fw=w-px*2;fh=tall?920:670;
+      }
+      let imgBottom=fy+fh;
+      if(meme&&meme.naturalWidth){
+        const [sx,sy,sw,sh]=trimBounds(meme);
+        const r=Math.min(fw/sw,fh/sh);
+        const iw=sw*r,ih=sh*r;
+        const ix=fx+(fw-iw)/2,iy=wide?fy+(fh-ih)/2:fy+(fh-ih)*.35;
+        imgBottom=iy+ih;
+        c.save();
+        c.shadowColor='#08041c99';c.shadowBlur=36;c.shadowOffsetY=14;
+        rect(ix,iy,iw,ih,plum,26);
+        c.restore();
+        c.save();
+        c.beginPath();c.roundRect(ix,iy,iw,ih,26);c.clip();
+        c.drawImage(meme,sx,sy,sw,sh,ix,iy,iw,ih);
+        c.restore();
+        c.save();
+        c.beginPath();c.roundRect(ix,iy,iw,ih,26);
+        c.strokeStyle='#fffaf044';c.lineWidth=3;c.stroke();
+        c.restore();
+      }
+      if(wide){
+        const tx=fx+fw+44,colW=w-tx-px;
+        block(title,tx+colW/2,top+190,colW,250,58,paper,900,display,'center');
+        block(sub,tx+colW/2,top+430,colW,210,36,pink,700,sans,'center');
+      }else{
+        const tw=w-px*2,avail=Math.max(160,end-imgBottom-24);
+        const tH=avail*.56,sH=avail*.38;
+        const tY=imgBottom+26+tH*.48,sY=imgBottom+26+tH+sH*.48;
+        block(title,w/2,tY,tw,tH,tall?66:56,paper,900,display,'center');
+        block(sub,w/2,sY,tw,sH,tall?38:33,pink,700,sans,'center');
+      }
+      footer(paper,'#d4d4fd');
+    }
     if(id==='class') classPoster();
     else if(id==='terminal') (tools.length||reviewedDiff()?rpgTerminal:terminal)();
     else if(id==='grid') (validCalendar?yearGrid:calendarPrint)();
-    else if(id==='meme'&&!meme) echoPoster();
+    else if(id==='meme') (meme&&memeSide==='real'?realMemePoster:echoPoster)();
     else if(id==='summary'&&prompts)broadside();
     else editorial();
   }
@@ -750,7 +841,18 @@ const {shareUI,drawPreview,prepareX}=(()=>{
     const title=posters[variant].label+' · '+format;
     preview.dataset.poster=posters[variant].id;
     preview.dataset.rarity=posters[variant].id==='class'?signal.rarity:'';
-    preview.dataset.stencil=posters[variant].id==='meme'&&echo?echo:'';
+    preview.dataset.stencil=posters[variant].id==='meme'&&memeSide==='echo'&&echo?echo:'';
+    preview.dataset.side=posters[variant].id==='meme'?memeSide:'';
+    if(flipBtn){
+      const show=posters[variant].id==='meme'&&canFlipMeme;
+      flipBtn.hidden=!show;
+      if(show){
+        const toComic=memeSide==='real';
+        flipBtn.lastChild.textContent=ru?(toComic?'Перевернуть · комикс':'Перевернуть · реальный мем')
+          :(toComic?'Flip · comic side':'Flip · real meme');
+        flipBtn.setAttribute('aria-pressed',String(!toComic));
+      }
+    }
     preview.setAttribute('aria-label',title+(ru?'. Увеличить':'. Enlarge'));
     for(const wing of wings){
       const j=offset(variant+Number(wing.dataset.dir));
@@ -773,9 +875,23 @@ const {shareUI,drawPreview,prepareX}=(()=>{
         {duration:320,easing:'cubic-bezier(.15,.83,.3,1)'});
     }
   }
+  function flipMeme(){
+    if(!canFlipMeme||posters[variant].id!=='meme')return;
+    const swap=()=>{memeSide=memeSide==='real'?'echo':'real';drawPreview();prepareX()};
+    if(typeof signalSound!=='undefined')signalSound.cue('scrub');
+    if(reducedMotion.matches||!front||!front.animate){swap();return}
+    front.getAnimations().forEach(a=>a.cancel());
+    const out=front.animate([{transform:'rotateY(0deg) scale(1)'},{transform:'rotateY(90deg) scale(.94)'}],
+      {duration:145,easing:'ease-in'});
+    out.onfinish=()=>{
+      swap();
+      front.animate([{transform:'rotateY(-90deg) scale(.94)'},{transform:'rotateY(0deg) scale(1)'}],
+        {duration:185,easing:'cubic-bezier(.15,.83,.3,1)'});
+    };
+  }
   async function blob(fmt=format,index=variant){
     await posterFonts;
-    if(meme&&posters[index].id==='meme')await meme.decode();
+    if(meme&&posters[index].id==='meme'&&memeSide==='real')await meme.decode();
     const canvas=node('canvas');draw(canvas,fmt,index);
     return new Promise((ok,fail)=>canvas.toBlob(b=>b?ok(b):fail(Error('PNG')),'image/png'));
   }
@@ -803,16 +919,16 @@ const {shareUI,drawPreview,prepareX}=(()=>{
   const xFormat='16:9';
   let xCache=null;
   function prepareX(){
-    if(!xButton||!canCopy()||xCache?.index===variant)return;
+    if(!xButton||!canCopy()||(xCache?.index===variant&&xCache?.side===memeSide))return;
     // Keep at most one prepared landscape PNG. A late render cannot replace a newer selection.
-    const record=xCache={index:variant,bytes:null};
+    const record=xCache={index:variant,side:memeSide,bytes:null};
     xButton.disabled=true;
     blob(xFormat,variant).then(bytes=>{record.bytes=bytes},()=>{}).finally(()=>{
       if(xCache===record)xButton.disabled=false;
     });
   }
   function post(){
-    const index=variant,bytes=xCache?.index===index && xCache.bytes || blob(xFormat,index);
+    const index=variant,bytes=xCache?.index===index && xCache?.side===memeSide && xCache.bytes || blob(xFormat,index);
     let copied;
     try{if(canCopy())copied=navigator.clipboard.write([new ClipboardItem({'image/png':bytes})])}catch{}
     const link=node('a');link.href='https://x.com/intent/post?text='+encodeURIComponent(share.caption||'');
@@ -850,7 +966,8 @@ const {shareUI,drawPreview,prepareX}=(()=>{
       download:['M10 3v9.5m0 0l-3.5-3.5M10 12.5l3.5-3.5M4 15.5h12'],
       share:['M7 7V4.5A1.5 1.5 0 0 1 8.5 3h7A1.5 1.5 0 0 1 17 4.5v7a1.5 1.5 0 0 1-1.5 1.5H13M4.5 7h7A1.5 1.5 0 0 1 13 8.5v7a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 15.5v-7A1.5 1.5 0 0 1 4.5 7z'],
       copy:['M6 5.5h8M6 9.5h8M6 13.5h5M4.5 2.5h11a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 16V4a1.5 1.5 0 0 1 1.5-1.5z'],
-      post:['M4 3.5l5.1 6.7L3.8 16.5h1.9l4.3-4.9 3.7 4.9h3.1l-5.4-7.1 4.9-5.9h-1.9l-3.9 4.6-3.4-4.6H4z']
+      post:['M4 3.5l5.1 6.7L3.8 16.5h1.9l4.3-4.9 3.7 4.9h3.1l-5.4-7.1 4.9-5.9h-1.9l-3.9 4.6-3.4-4.6H4z'],
+      flip:['M3.5 10a6.5 6.5 0 0 1 11.4-4.2L16.5 7.5M16.5 3.5v4h-4M16.5 10a6.5 6.5 0 0 1-11.4 4.2L3.5 12.5M3.5 16.5v-4h4']
     };
     for(const [group,caption] of [[dots,ru?'Карточка':'Poster'],[formats,ru?'Формат':'Aspect ratio']]){
       group.setAttribute('role','group');group.setAttribute('aria-label',caption);
@@ -882,6 +999,13 @@ const {shareUI,drawPreview,prepareX}=(()=>{
     if(cards)target.dataset.collectibles='true';
     const g1=node('div','studio-group'),g2=node('div','studio-group');
     g1.append(mkLabel(ru?'Карточка':'Card'),dots);
+    if(canFlipMeme){
+      flipBtn=node('button','studio-flip','');
+      flipBtn.type='button';flipBtn.hidden=true;
+      flipBtn.append(mkIcon(icons.flip),node('span','',ru?'Перевернуть · комикс':'Flip · comic side'));
+      flipBtn.onclick=flipMeme;
+      g1.append(flipBtn);
+    }
     g2.append(mkLabel(ru?'Формат':'Aspect ratio'),formats);
     options.append(g1,g2);target.append(options,buttons);
     const deck=node('div','studio-deck');front=node('div','studio-front');

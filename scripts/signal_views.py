@@ -138,6 +138,7 @@ def bind_signal(story, stats):
             if not terminal or terminal.get('detail'):
                 raise ValueError('Keep verified code as artifacts or leave terminal detail free')
             terminal['detail']=av.code_detail(signal,story.get('language')=='ru')
+            terminal['_code_detail']=True
     if not elected and not approved:
         return
     if not signal or not sum(signal['hours']) or stats.get('time_basis') != 'UTC':
@@ -156,7 +157,7 @@ def bind_signal(story, stats):
             crest.apply_copy(card,signal['badge_ids'],story.get('language')=='ru',signal['version']==2)
         elif card['insights']=='badges':
             ru=story.get('language')=='ru'
-            label='Твои значки' if ru else 'Your badges'
+            label='Твои бейджи' if ru else 'Your badges'
             card.clear()
             card.update(kind='rank', insights='badges', kicker=label, rubric=label,
                         title='Вся коллекция.' if ru else 'The collection.')
@@ -176,6 +177,15 @@ def bind_signal(story, stats):
             if signal['version'] != 2 or signal['class_id'] not in RPG_CLASSES:
                 raise ValueError('Collectibles require a verified RPG class')
             share['collectibles'] = _collectibles(share['collectibles'], signal, elected)
+    if (share and signal['version'] == 2 and any(c['insights'] == 'heatmap' for c in elected)
+            and sum(signal['days'])):
+        col = share.setdefault('collectibles', {})
+        if 'year_shape' not in col:
+            peak = max(signal['days'])
+            col['year_shape'] = [max(1, (4 * v + peak - 1) // peak) if v else 0 for v in signal['days']]
+            p = signal['rpg']['progress']
+            col['streak_start'] = p['streak_start']
+            col['streak_length'] = p['streak']
     ru = story.get('language') == 'ru'
     zone = signal['time_zone']
     spill = signal['spill']
@@ -282,8 +292,12 @@ def signal_scene(card, year, index, title, body, detail, ru):
         peak = max(range(len(readings)), key=lambda n: readings[n][1])
         art = (_clock(readings, peak, ru) if scene == 'rhythm' else _heatmap(readings, peak, year, ru))
     if scene=='heatmap':
-        note=av.calendar_copy(signal,year,ru)[2]
-        if note:body+='<p class="signal-observation">'+E(note)+'</p>'
+        facts=av.calendar_facts_markup(signal,year,ru)
+        if facts:
+            body=facts
+        else:
+            note=av.calendar_copy(signal,year,ru)[2]
+            if note:body+='<p class="signal-observation">'+E(note)+'</p>'
     elif signal['version'] == 2 and scene=='rhythm':
         body += '<p class="signal-observation">' + E(streak_note(scene,signal,ru)) + '</p>'
     return (f'<section class="slide signals layout-{scene} theme-{index%6}" data-index="{index}" '

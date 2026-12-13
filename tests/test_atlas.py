@@ -150,6 +150,16 @@ class Atlas(unittest.TestCase):
         self.assertIn('2 дня (15 янв – 16 янв)',note)
         self.assertNotIn('347',note)
         self.assertNotIn('пауз',av.calendar_copy(dict(days=[0,5,0]),2026,True)[2])
+        facts=av.calendar_facts(s,2026,True)
+        self.assertEqual([f['label'] for f in facts],['Период','Дней с сообщениями','Серия','Самая долгая пауза'])
+        self.assertEqual(facts[1]['value'],'4')
+        self.assertEqual(facts[3]['value'],'2 дня')
+        self.assertEqual(facts[3]['detail'],'15 янв – 16 янв')
+        html=av.calendar_facts_markup(s,2026,True)
+        self.assertIn('class="calendar-facts"',html)
+        self.assertIn('class="is-accent"',html)
+        single=av.calendar_facts(dict(days=[0,5,0]),2026,True)
+        self.assertEqual([f['label'] for f in single],['Период','Дней с сообщениями'])
 
     def test_5_minute_report_with_same_agent_effort_only(self):
         activity={'union_ms':300000,'overlap_ms':60000,'span_ms':180000}

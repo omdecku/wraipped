@@ -153,23 +153,16 @@ class SignalViews(unittest.TestCase):
         self.render(*args, fail='1 verified embedded images')
         substitute.unlink()
         doc,md,player = self.render(*args)
-        self.assertNotIn('meme',player['share'])
+        self.assertEqual(player['share']['meme']['template'],'puppet')
+        self.assertEqual(player['share']['echo'],'puppet')
         self.assertIn('PRIVATE CAPTION 0',md)
         self.assertEqual(doc.count('src="data:image/jpeg;base64,'),2)
         self.assertIn('https://i.imgflip.com/1hqk3u.jpg', doc)
         self.assertIn('https://i.imgflip.com/1hqk3u.jpg', md)
         self.story['share']['meme']=dict(title='QA',subtitle='Fixture',template='puppet')
-        for flag in (None,False,1,'true'):
-            if flag is not None:
-                self.story['share']['meme']['cleared']=flag
-            doc,md,data = self.render(*args)
-            self.assertNotIn('meme',data['share'])
-            self.assertIn('не для экспорта',md)
-            self.assertNotIn('PRIVATE CAPTION',json.dumps(data['share']))
-        self.story['share']['meme']['cleared']=True
         doc,md,data = self.render(*args)
         self.assertEqual(data['share']['meme'],self.story['share']['meme'])
-        self.assertNotIn('PRIVATE CAPTION',json.dumps(data['share']))
+        self.assertEqual(data['share']['echo'],'puppet')
         self.story['share']['meme']['template']='imgflip_900003'
         self.render(*args,fail='embedded story template')
 

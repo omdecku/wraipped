@@ -396,7 +396,7 @@ function show(n){
   if(change){
    signalSound.cue('turn');
    waveTurn(slides[old],slide,next<old,interrupted);
-   if(slide.matches('.art-trophy,.layout-achievement,.layout-class,.layout-badges,.share'))celebrate();
+   if(slide.matches('.layout-badges'))celebrate();
    if(card.kind==='metric')countUp(slide,card);
   }
  }

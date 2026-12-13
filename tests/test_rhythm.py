@@ -115,8 +115,11 @@ class SealedEdition(unittest.TestCase):
         self.assertEqual(list(map(int,re.findall('data-bin="([0-9]+)"',html))),signal['hours']+signal['days'])
         self.assertEqual(len(re.findall('data-index="',html)),20)
         payload=json.loads(re.search(r'<script type="application/json" id="data">(.*?)</script>',html,re.S)[1])
-        self.assertNotIn('meme',payload['share'])
-        for word in ('year_shape','hour_shape','_comparison','native_turns','sessions_by_family','time_zone'):
+        self.assertIn('meme',payload['share'])
+        self.assertIn('echo',payload['share'])
+        self.assertIn('year_shape',payload['share'].get('collectibles',{}))
+        self.assertEqual(len(payload['share']['collectibles']['year_shape']),len(signal['days']))
+        for word in ('hour_shape','_comparison','native_turns','sessions_by_family','time_zone'):
             self.assertNotIn(word,json.dumps(payload['share']))
         self.assertNotIn('meme-photo',json.dumps(payload['share']))
         modified=copy.deepcopy(self.snapshot)
@@ -177,6 +180,8 @@ class SealedEdition(unittest.TestCase):
         self.assertEqual(sum(int(v) for v in re.findall('data-bin="([0-9]+)"',dial)),self.snapshot['user_turns'])
         self.assertGreater(len(set(re.findall(r'class="bin q(\d)',heat))),3)
         self.assertEqual(len(re.findall('data-bin="([0-9]+)"',heat)),len(self.snapshot['signal']['days']))
+        self.assertIn('class="calendar-facts"',heat)
+        self.assertNotIn('class="signal-observation"',heat)
         self.assertIn('class="pulse-chart"',pages[2])
 
     def test_activity_publication_extent_cannot_invent_dates(self):
@@ -205,3 +210,20 @@ class SealedEdition(unittest.TestCase):
         self.assertIn('button.contains(e.target)',player)
         self.assertNotIn('new AudioEngine()',player[:player.index('async function start()')])
         self.assertTrue((ROOT/'tests/press_frames.cjs').exists())
+
+    def test_polish_strips_editorial_details_from_measured_slides(self):
+        from press import polish
+        fake_detail=dict(mode='receipt',label='Токеномика · что в кэше?',
+                         sections=[dict(title='Токеномика',text='97,3% из кэша')])
+        code_det=dict(mode='receipt',label='Сколько строк кода?',
+                      sections=[dict(title='Claude Code · +10 / −2',text='Подтверждённых правок: 2.')])
+        price_card={'kind':'rank','insights':'price','kicker':'x','title':'x','body':'x',
+                    'detail':fake_detail,'_signal':self.snapshot['signal']}
+        term_card={'kind':'rank','insights':'terminal','kicker':'x','title':'x','body':'x',
+                   'detail':code_det,'_code_detail':True,'_signal':self.snapshot['signal']}
+        story_card={'kind':'text','kicker':'x','title':'x','body':'x','detail':fake_detail}
+        polish([price_card,term_card,story_card],True,2026)
+        self.assertNotIn('detail',price_card)
+        self.assertIn('detail',term_card)
+        self.assertNotIn('_code_detail',term_card)
+        self.assertIn('detail',story_card)

@@ -76,6 +76,14 @@
   box-shadow:0 6px 18px #0000004d;
 }
 .share-controls .share-options .variant-dots button.selected::before{box-shadow:0 0 0 2px #0b122933}
+.share-controls .studio-flip{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  min-height:40px;padding:7px 12px;border-radius:12px;cursor:pointer;
+  font:680 clamp(13px,1vw,15px)/1.15 Golos,sans-serif;color:#f3ffba;
+  background:linear-gradient(135deg,#dfff691c,#ff9abe1c);
+  border:1px solid #dfff6955;
+}
+.share-controls .studio-flip[hidden]{display:none}
 .share-controls .share-options .formats button{
   background:none;border-color:transparent;font-variant-numeric:tabular-nums;
   min-height:40px;padding:6px 8px;border-radius:10px;color:#b8c7eb;

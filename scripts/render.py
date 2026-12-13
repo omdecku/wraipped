@@ -334,8 +334,6 @@ def markdown_story(data):
                 if poster.get('subtitle'):
                     lines.append(plain(poster['subtitle']))
                 if poster is share.get('meme'):
-                    if poster.get('cleared') is not True:
-                        lines.append('Только черновик, не для экспорта.' if data.get('language')=='ru' else 'Private draft only; not exported.')
                     ref=meme_entry(poster)
                     lines.append(f"[{plain(ref['name'])}]({ref['url']})" if ref['url'] else plain(ref['name']))
                 else:
@@ -428,10 +426,7 @@ def player_payload(story):
         result['ui'] = {k: v for k,v in story['ui'].items() if k in keys and isinstance(v,str)}
     if 'meme' in result.get('share',{}):
         result['share'] = dict(result['share'])
-        if result['share']['meme'].get('cleared') is True:
-            result['share']['meme'] = {k:v for k,v in result['share']['meme'].items() if k != 'name'}
-        else:
-            result['share'].pop('meme')
+        result['share']['meme'] = {k:v for k,v in result['share']['meme'].items() if k != 'name'}
     result['cards'] = []
     for c in story['cards']:
         row = {k: c[k] for k in ('kind', 'kicker', 'title', 'body', 'insights', 'layout',
@@ -547,14 +542,21 @@ def main():
     share=d.get('share') or {}
     if 'echo' in share or any('_meadow' in c for c in cards):
         raise ValueError('Never supply internal artwork fields')
+    if share and 'meme' not in share:
+        for mc in cards:
+            tpl=mc.get('meme',{}).get('template')
+            if not tpl:continue
+            mime='svg+xml' if tpl=='signal_spin' else 'jpeg'
+            if f'src="data:image/{mime};base64,' in meme_markup(mc,a.memes_dir,False):
+                caps=[x.strip() for x in (mc['meme'].get('captions') or []) if isinstance(x,str) and x.strip()]
+                sub=' · '.join(caps) if caps else str(mc.get('body','')).strip()
+                if mc.get('title','').strip() and sub:
+                    share['meme']=dict(template=tpl,title=mc['title'].strip(),subtitle=sub[:160])
+                break
     if 'meme' in share:
         poster=share['meme']
         if not isinstance(poster,dict) or not all(isinstance(poster.get(k),str) and poster[k].strip() for k in ('title','subtitle','template')):
             raise ValueError('Share meme requires its own title, subtitle and template')
-        if poster.get('cleared') is not True:
-            # Backward compatibility: retain the reviewed text in the private Markdown.
-            # Do not make a local story image an export without separate clearance.
-            print('Meme export omitted: no separate clearance (share.meme.cleared=true).', file=sys.stderr)
         source=next((c for c in cards if c.get('meme',{}).get('template')==poster['template']),None)
         mime = 'svg+xml' if poster['template']=='signal_spin' else 'jpeg'
         if not source or f'src="data:image/{mime};base64,' not in meme_markup(source,a.memes_dir,False):
@@ -634,9 +636,8 @@ def main():
         share['sample'] = bool(measured and measured.get('synthetic_demo') is True)
         if share['sample']:
             share['scope'] = 'DEMO · SYNTHETIC DATA'
-        if share.get('meme',{}).get('cleared') is not True:
-            echo=crest.pick_echo([c.get('meme',{}).get('template') for c in cards])
-            if echo:share['echo']=echo
+        echo=crest.pick_echo([c.get('meme',{}).get('template') for c in cards])
+        if echo:share['echo']=echo
         d['share'] = share = project_share(share)
     payload=json.dumps(player_payload(d),ensure_ascii=False,separators=(',',':')).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
     template=(Path(__file__).resolve().parents[1]/'assets/story.html').read_text(encoding='utf-8')

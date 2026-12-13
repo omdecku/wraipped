@@ -47,6 +47,49 @@ def calendar_copy(signal,year,ru):
     return head,text,note
 
 
+def calendar_facts(signal,year,ru):
+    """Structured measured facts for the calendar slide header."""
+    from signal_cards import _number
+    days=signal['days']
+    active=[i for i,n in enumerate(days) if n]
+    if not active:
+        return []
+    s=streaks(days)
+    def span(i,j):
+        return date_label(year,i,ru)+((' – '+date_label(year,j,ru)) if i!=j else '')
+    def run(key,name):
+        return span(s[key],s[key]+s[name]-1)
+    n=s['streak'];gap=s['longest_break']
+    items=[
+        dict(label=('Период' if ru else 'Period'), value=span(active[0],active[-1]), kind='span'),
+        dict(label=('Дней с сообщениями' if ru else 'Active dates'), value=_number(len(active),ru), kind='num'),
+    ]
+    if n>=2:
+        items.append(dict(label=('Серия' if ru else 'Best run'), value=run('streak_start','streak'), kind='span'))
+    if gap:
+        dur=(f"{gap} {form(gap,'день','дня','дней')}" if ru else f'{gap} day{"s" if gap!=1 else ""}')
+        items.append(dict(label=('Самая долгая пауза' if ru else 'Longest gap'),
+                          value=dur, detail=run('break_start','longest_break'), kind='accent'))
+    elif len(active)>1:
+        items.append(dict(label=('Пропуски' if ru else 'Gaps'),
+                          value=('Ни одного' if ru else 'None'), kind='accent'))
+    return items
+
+
+def calendar_facts_markup(signal,year,ru):
+    items=calendar_facts(signal,year,ru)
+    if not items:
+        return ''
+    cells=[]
+    for j,item in enumerate(items):
+        kind=item['kind']
+        cls=' class="is-accent"' if kind=='accent' else ''
+        val=f'<strong>{E(item["value"])}</strong>' if kind in ('num','accent') else f'<span>{E(item["value"])}</span>'
+        sub=f'<small>{E(item["detail"])}</small>' if item.get('detail') else ''
+        cells.append(f'<div{cls} style="--j:{j}"><dt>{E(item["label"])}</dt><dd>{val}{sub}</dd></div>')
+    return f'<dl class="calendar-facts">{"".join(cells)}</dl>'
+
+
 def money(micros):
     cents=Decimal(micros)/10000
     if not cents:return '$0.00'

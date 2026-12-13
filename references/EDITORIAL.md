@@ -99,13 +99,14 @@ Keep the first two human beats in every supported personal story. One can live i
 
 - **Чем стоит гордиться** — show a choice the user made, a concrete change and why it matters. Credit only verified results. Catching a mistake or improving a brief counts even without a launch.
 - **Прожарка** — let the assistant own a specific blunder in the first person. Use the user's response as the turn. If no error is documented, use affectionate satire about a real exchange.
-- **Твои значки** — a single measured gallery before the personal role. Do not supplement it with “Награды”, nominations or a second trophy board.
+- **Твои бейджи** — a single measured gallery before the personal role. Do not supplement it with “Награды”, nominations or a second trophy board.
 
-Look for these three sections during the next fresh run. Include each when supported.
+Look for these two sections during the next fresh run. Include each when supported.
 
 - **Главные одержимости** — use rank with layout `obsessions` and unweighted label/value pairs. Find the same request resurfacing in unrelated projects. Pair each habit with a telling example. Treat the list as editorial unless frequencies are measured.
 - **Твои противоречия** — put the initial brief beside what the user later asked to add. Or compare two choices across projects. Keep both sides fair and avoid invented motives.
-- **Токеномика** — choose one surprising question. How much context came from cache? How long was the average response among records with usage? Pair a source-specific metric_id with its period, units and a comparison using compatible counters from the same snapshot. Verify the denominator and distinguish steps from replies. Never infer spend or treat cached reads as new text. Without token data use a documented quota story clearly marked as anecdotal or omit the section.
+
+Do not add a separate “Токеномика” section or technical cache/methodology `detail` disclosures onto `price` or other measured `insights` slides; the `price` slide already shows the API receipt cleanly, and token/cache accounting caveats belong in Sources.
 
 Optional angles for personal cards include the tiny request that grew into a project, a recurring problem finally retired, a decision the user reversed for good reason, or a quiet shortcut they kept using months later. Use these as search prompts, never as assumed events. Alternate a quick laugh, a richer story and a measured surprise. Give each anecdote one home, allowing a brief callback only when it changes the meaning.
 
