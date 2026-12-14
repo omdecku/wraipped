@@ -46,6 +46,18 @@ the temporary folder when done.
 Local file access must be enabled on your Dot; otherwise upload a normalized
 JSONL export or use Option 1.
 
+### Meet your coding archetype
+
+![Your archetype slide: Agent Final Boss with an Epic rarity spirograph crest.](docs/images/archetype.webp)
+
+### Switch between monthly totals and daily averages
+
+![Fictional 2026 monthly activity on cobalt blue: 2,588 messages across 284 sessions and 199 active days.](docs/images/activity.webp)
+
+### Share a poster without sharing the whole story
+
+![Share Studio with the Studio Dock, four export cards, aspect-ratio switcher, tilted fact stickers and PNG download controls.](docs/images/studio.webp)
+
 ### Install as a reusable skill
 
 If you want WRAIPPED permanently available across agents:
@@ -71,18 +83,6 @@ python -B examples/make_demo.py --out demo-preview
 
 Open `demo-preview/WRAIPPED.html` in your browser. The matching Markdown is in the
 same folder. Use a fresh output folder if those filenames already exist.
-
-### Meet your coding archetype
-
-![Your archetype slide: Agent Final Boss with an Epic rarity spirograph crest.](docs/images/archetype.webp)
-
-### Switch between monthly totals and daily averages
-
-![Fictional 2026 monthly activity on cobalt blue: 2,588 messages across 284 sessions and 199 active days.](docs/images/activity.webp)
-
-### Share a poster without sharing the whole story
-
-![Share Studio with the Studio Dock, four export cards, aspect-ratio switcher, tilted fact stickers and PNG download controls.](docs/images/studio.webp)
 
 ## Privacy and coverage
 
