@@ -1,5 +1,3 @@
-
-https://github.com/user-attachments/assets/e9e9aab9-f70a-4ee0-9bd0-4e25e516dfa9
 <h1 align="center">WRAIPPED</h1>
 <p align="center"><strong>Your year coding with AI, including the part where the agent was wrong.</strong></p>
 <p align="center"><a href="#quick-start">Make yours</a> · <a href="#try-the-demo">Try the demo</a> · <a href="#privacy-and-coverage">Privacy</a></p>
