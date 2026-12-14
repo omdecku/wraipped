@@ -477,13 +477,13 @@
  #slides .layout-eras .era-marker::after{inset:calc(50% - 1.5px) 0 auto calc(var(--station) + 8px);width:auto;height:3px;transform:none}
  #slides .layout-eras .era-track .era-description{padding-top:10px;padding-right:var(--break);line-height:1.32}
  #slides .layout-eras .era-track .era-project{font-size:clamp(19px,1.78vw,34px)}
+ #slides .layout-eras .era-track li:last-child .era-marker::after{display:block}
  #slides .layout-eras .era-track[data-era-rows="2"]{--station:18px;grid-template-columns:repeat(var(--era-cols),minmax(0,1fr));grid-template-rows:auto calc(var(--station) + 8px) auto clamp(16px,2.6svh,28px) auto calc(var(--station) + 8px) auto}
  #slides .layout-eras .era-track[data-era-rows="2"] li{grid-row:calc((var(--era-row) - 1) * 4 + 1) / span 3;grid-column:var(--era-col)}
  #slides .layout-eras .era-track[data-era-rows="2"] .era-heading{gap:.24em;padding:0 10px 6px 0}
  #slides .layout-eras .era-track[data-era-rows="2"] .era-period{font-size:clamp(12px,.98vw,15px);line-height:1.15}
  #slides .layout-eras .era-track[data-era-rows="2"] .era-project{font-size:clamp(16px,1.42vw,24px);line-height:1.06}
  #slides .layout-eras .era-track[data-era-rows="2"] .era-description{padding-top:6px;font-size:clamp(12px,.98vw,14.5px);line-height:1.22}
- #slides .layout-eras .era-track[data-era-rows="2"] li:last-child .era-marker::after{display:block}
 }
 @media(max-width:999px){
  #slides .layout-eras .era-track{--station:clamp(15px,4.7vw,21px)}
