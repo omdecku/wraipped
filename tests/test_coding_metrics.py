@@ -11,17 +11,26 @@ class CollectorTest(unittest.TestCase):
     def test_share_meme_requires_separate_caption_and_local_template(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)
-            photo=dict(template='puppet',captions=['Private joke'])
-            cards=[dict(kind='text',layout='meme',meme=photo,kicker='Meme',title='Private scene'),
+            photo=dict(template='puppet',captions=['Private joke CANARY731'])
+            cards=[dict(kind='text',layout='meme',meme=photo,kicker='Meme',title='Private scene CANARY731'),
                    dict(kind='share',kicker='Final',title='Share')]
-            public=dict(template='puppet',title='Public setup')
-            story=dict(year=2026,coverage='Local',cards=cards,share=dict(title='Overview',meme=public))
-            (p/'puppet.jpg').write_bytes((ROOT/'assets/signal-field.jpg').read_bytes())
+            story=dict(year=2026,coverage='Local',cards=cards,share=dict(title='Overview'))
+            (p/'puppet.jpg').write_bytes((ROOT/'assets/images/bg-field.jpg').read_bytes())
             def render():
                 (p/'story.json').write_text(json.dumps(story))
                 return subprocess.run([sys.executable,str(ROOT/'scripts/render.py'),str(p/'story.json'),str(p/'story.html'),'--memes-dir',tmp],capture_output=True)
+            # Without explicit share.meme, private meme title/captions must never auto-populate share
+            self.assertEqual(render().returncode,0)
+            html=(p/'story.html').read_text(encoding='utf8')
+            payload=json.loads(html.split('<script type="application/json" id="data">',1)[1].split('</script>',1)[0])
+            self.assertNotIn('meme',payload['share'])
+            self.assertNotIn('CANARY731',json.dumps(payload['share']))
+            public=dict(template='puppet',title='Public setup')
+            story['share']['meme']=public
             self.assertNotEqual(render().returncode,0)
             public['subtitle']='Public punchline'
+            self.assertNotEqual(render().returncode,0)
+            public['cleared']=True
             self.assertEqual(render().returncode,0)
             recap=(p/'story.md').read_text(encoding='utf8').split('## 02')[1]
             self.assertIn('Public punchline',recap)
@@ -56,7 +65,7 @@ class CollectorTest(unittest.TestCase):
             (p/'story.json').write_text(json.dumps(story))
             cmd=[sys.executable,str(ROOT/'scripts/render.py'),str(p/'story.json'),str(p/'story.html'),'--memes-dir',tmp]
             self.assertNotEqual(subprocess.run(cmd,capture_output=True).returncode,0)
-            (p/'imgflip_193910737.jpg').write_bytes((ROOT/'assets/signal-field.jpg').read_bytes())
+            (p/'imgflip_193910737.jpg').write_bytes((ROOT/'assets/images/bg-field.jpg').read_bytes())
             subprocess.run(cmd,check=True,capture_output=True)
             for ext in ('md','html'):
                 content=(p/('story.'+ext)).read_text(encoding='utf8')

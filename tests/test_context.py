@@ -38,7 +38,7 @@ class ContextTest(unittest.TestCase):
 
     def test_phrase_counts_are_bound_to_short_user_turns_only(self):
         from stats_snapshot import phrase_digest
-        from press import bind_phrases, phrase_scene
+        from copy_templates import bind_phrases, phrase_scene
         for text in ['Red kite!', 'red kite', 'Red KITE?', 'Keep going', 'keep going', 'the and', 'the and',
                      'Read instructions', 'Read instructions', 'this@example.net', 'this@example.net',
                      'a pasted\nparagraph','a pasted\nparagraph']:

@@ -2,8 +2,8 @@
 from collections import Counter
 from html import escape as E
 
-from signal_cards import NAMES
-from signal_metrics import FAMILY_ALIASES, FAMILIES, verified_signal
+from insight_cards import NAMES
+from activity_metrics import FAMILY_ALIASES, FAMILIES, verified_signal
 
 
 def family_counts(sources, total):
@@ -128,8 +128,8 @@ def check_pacing(cards, stats):
     if seen.count('comparison') > 1:
         raise ValueError('One source comparison per issue')
     if signal and stats.get('atlas') is not None:
-        from atlas import bind
-        from signal_cards import available
+        from extra_metrics import bind
+        from insight_cards import available
         source=bind(signal,stats['atlas'],stats.get('date_range'))
         for key in ('busiest','terminal','waiting','price'):
             if available(key,source)!=(seen.count(key)==1) or seen.count(key)>1:

@@ -2,10 +2,10 @@
 from datetime import date, timedelta
 from html import escape as E
 
-from signal_metrics import FAMILIES, combined
-import crest
-import atlas_views as av
-from signal_price import PRICE_SOURCE, PRICE_AS_OF
+from activity_metrics import FAMILIES, combined
+import archetypes as crest
+import metric_captions as av
+from pricing import PRICE_SOURCE, PRICE_AS_OF
 
 
 RPG_SCENES = ('busiest', 'terminal', 'autopilot', 'habits', 'waiting',

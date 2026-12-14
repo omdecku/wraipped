@@ -42,7 +42,7 @@ def plate_markup(picture, value=''):
     if picture == 'meadow':
         graphic = '<span class="field-negative" aria-hidden="true"></span>'
     elif picture == 'cycle':
-        graphic = (ASSETS/'signal-cycle.svg').read_text(encoding='utf-8')
+        graphic = (ASSETS/'images'/'demo-cycle.svg').read_text(encoding='utf-8')
     else:
         sheet = next(key for key, names in SHEETS.items() if picture in names)
         cell = SHEETS[sheet].index(picture)

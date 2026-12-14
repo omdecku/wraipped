@@ -12,9 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from coding_metrics import CodingMetrics
 from collect import parse, timestamp
-from signal_native import COMMANDS, MODELS, SignalNative, _timing, patch_lines, shell_labels
-from signal_price import RATES
-from signal_metrics import verified_signal
+from native_metrics import COMMANDS, MODELS, SignalNative, _timing, patch_lines, shell_labels
+from pricing import RATES
+from activity_metrics import verified_signal
 from stats_snapshot import FIELD
 
 START = datetime(2026, 2, 1, 21, 58, tzinfo=timezone.utc)

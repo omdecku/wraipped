@@ -2,7 +2,7 @@
 import numpy as np
 from PIL import Image,ImageFilter
 from pathlib import Path
-p=Path(__file__).resolve().parents[1]/'assets'; p.mkdir(exist_ok=True)
+p=Path(__file__).resolve().parents[2]/'assets'/'images'; p.mkdir(exist_ok=True)
 w,h=780,1440
 Y,X=np.mgrid[0:h,0:w].astype(np.float32);x=X/w;y=Y/h
 rng=np.random.default_rng(26)
@@ -21,13 +21,13 @@ base=np.zeros((h,w,3),float)+[18,19,23]
 for pars,palette in [((.18,-.045,-19,.83,.26,.23),pal),((.94,1.06,-29,.92,.28,.64),pal2)]:
  c,m=wave(*pars,palette);base=base*(1-m[...,None]*.87)+c*.94
 # lens softness and film grain; no copied assets.
-im=Image.fromarray(np.uint8(np.clip(base,0,255))).filter(ImageFilter.GaussianBlur(5.5));arr=np.asarray(im).astype(float);grain=rng.normal(0,3.8,(h,w,1)); arr=np.clip(arr+grain,0,255);Image.fromarray(arr.astype('uint8')).save(p/'signal-field.jpg',quality=84,optimize=True)
+im=Image.fromarray(np.uint8(np.clip(base,0,255))).filter(ImageFilter.GaussianBlur(5.5));arr=np.asarray(im).astype(float);grain=rng.normal(0,3.8,(h,w,1)); arr=np.clip(arr+grain,0,255);Image.fromarray(arr.astype('uint8')).save(p/'bg-field.jpg',quality=84,optimize=True)
 # square full field for cover/export artwork
 W=760;Y,X=np.mgrid[0:W,0:W].astype(np.float32);x=X/W;y=Y/W
 base=np.zeros((W,W,3),float)+[13,14,20]
 for pars,palette in [((.42,.40,-27,.82,.39,.18),pal),((.80,.92,26,.76,.32,.72),pal2)]:
  c,m=wave(*pars,palette);base=base*(1-m[...,None]*.72)+c*.85
-im=Image.fromarray(np.uint8(np.clip(base,0,255))).filter(ImageFilter.GaussianBlur(4));arr=np.asarray(im).astype(float)+rng.normal(0,4,(W,W,1));Image.fromarray(np.uint8(np.clip(arr,0,255))).save(p/'signal-cover.jpg',quality=86,optimize=True)
+im=Image.fromarray(np.uint8(np.clip(base,0,255))).filter(ImageFilter.GaussianBlur(4));arr=np.asarray(im).astype(float)+rng.normal(0,4,(W,W,1));Image.fromarray(np.uint8(np.clip(arr,0,255))).save(p/'bg-cover.jpg',quality=86,optimize=True)
 
 # Alternate field geometry.
 rng=np.random.default_rng(26);rng.normal(0,3.8,(h,w,1))
@@ -35,4 +35,4 @@ Y,X=np.mgrid[0:h,0:w].astype(np.float32);x=X/w;y=Y/h
 base=np.zeros((h,w,3),float)+[18,19,23]
 for pars,palette in [((.51,-.14,3,.78,.36,.25),pal2),((.18,1.14,9,1.0,.37,.31),pal)]:
  c,m=wave(*pars,palette);base=base*(1-m[...,None]*.88)+c*.94
-im=Image.fromarray(np.uint8(np.clip(base,0,255))).filter(ImageFilter.GaussianBlur(5.5));arr=np.asarray(im).astype(float)+rng.normal(0,3.8,(h,w,1));Image.fromarray(np.uint8(np.clip(arr,0,255))).save(p/'signal-alt.jpg',quality=84,optimize=True)
+im=Image.fromarray(np.uint8(np.clip(base,0,255))).filter(ImageFilter.GaussianBlur(5.5));arr=np.asarray(im).astype(float)+rng.normal(0,3.8,(h,w,1));Image.fromarray(np.uint8(np.clip(arr,0,255))).save(p/'bg-alt.jpg',quality=84,optimize=True)

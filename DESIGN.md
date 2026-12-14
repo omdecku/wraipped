@@ -1,10 +1,10 @@
-# WRAIPPED / SIGNAL
+# WRAIPPED — Design
 
-Current local edition: 13 December 2026. Preserve the stacked, slanted cover and original optical texture. Seven alternating ink/paper backgrounds use local Unbounded, Golos and a system monospace. Scale shifts, contour lines, halftones, illustrated horizons and one or two warm metric trails carry the rhythm. Never use public artwork as private meme filler. The older demos are private drafts; test only the fictional example from examples/make_signal_demo.py.
+Current local edition: 13 December 2026. Preserve the stacked, slanted cover and original optical texture. Seven alternating ink/paper backgrounds use local Unbounded, Golos and a system monospace. Scale shifts, contour lines, halftones, illustrated horizons and one or two warm metric trails carry the pacing. Never use public artwork as private meme filler. The older demos are private drafts; test only the fictional example from `examples/make_demo.py`.
 
 The header uses top progress segments plus sound, play and chapter controls. Manual navigation; the local score is armed, never playing on load. Pointer/touch hold pauses, reduced motion removes transitions, tilt, counter animation and confetti. Do not auto-open details, time out a quiz, or advance through a menu or unread scroll. Motion and sound must never carry essential content. Start the offline synth only from an allowed, trusted primary gesture or navigation key. Pressing mute first must not produce a note. Honor the explicit on/off choice through reload where local preference storage works; no history, telemetry or autoplay state. Duck the score during reading pauses. The gallery rotates neighbor previews around the actual poster canvas. Keep the label, sample disclosure, bottom-right repository credit and all supported ratios legible.
 
-## Signature / Undertow
+## Page transitions
 
 A new page arrives from the top under two thin bands of the new palette. Reading back pulls the wave up from below. The unequal crests follow an overtone and a short pulse, not a circular iris. Keep the controls stationary on destination paper. Commit the new page immediately; cancel rather than enqueue on fast input. One 460 ms Web Animations group controls the two edges and incoming page. Hold, blur and menu freeze the turn. No library, canvas screenshot, cloned chapter, motion prerequisite or timer-driven unlock. No motion if reduced; static HTML still contains the original illustration and verified value.
 
@@ -12,7 +12,7 @@ Chapter two: keep layout cycle for compatibility but render the 1672 × 941 comp
 
 Choose subjects by story role. WRAIPPED's three original four-up sheets provide the wizard for portrait, folders for rankings, phone for dialogue or news, door for a motto; CRT for one metric, eye for a forecast, loop for legacy rankings, trophy for an earned win; pointer and paper for editorial posters, brain for meters, road for eras. Use only those that fit. Use the master plate as a full scenic field. Continue the sky, ground, point of light and grain into the paper behind the copy; dissolve the edge, never bevel, outline or pin it as a sticker. Set the display face, weight, slant, accent and chrome for the subject, not a chapter number. Keep the horizon clear under the text. Match the trophy to gold on indigo, the phone to sunset blue and the road to deep teal. A narrow screen must retain a legible object and a clean reading path. Keep actual meme photos distinct and readable; see [private image checks](references/MEMES.md).
 
-Use the native-resolution derivatives in `assets/plates/`. The optional local `scripts/pack_prints.cjs` extracts each source panel from its original 1254 × 1254 master, trims two seam pixels per side, and encodes a 623 × 623 AVIF. Render only the selected cells, once each. Keep the original 1672 × 941 meadow with its computer at full intrinsic size; no thumbnail or intermediate scaling. Keep the original JPEGs, the losslessly wrapped OFL fonts and both license notices. Test the synthetic build below 2,500,000 bytes. Do not shrink real personal coverage or remove supported memes to meet that target.
+Use the native-resolution derivatives in `assets/plates/`. The optional local `scripts/tools/pack_prints.cjs` extracts each source panel from its original 1254 × 1254 master, trims two seam pixels per side, and encodes a 623 × 623 AVIF. Render only the selected cells, once each. Keep the original 1672 × 941 meadow with its computer at full intrinsic size; no thumbnail or intermediate scaling. Keep the original JPEGs, the losslessly wrapped OFL fonts and both license notices. Test the synthetic build below 2,500,000 bytes. Do not shrink real personal coverage or remove supported memes to meet that target.
 
 ## Card playbook
 
@@ -46,9 +46,9 @@ Choose the composition from the evidence before writing. Each scene has one ques
 | Quote or motto · quote | One short quote with attribution or an explicitly invented motto. | Preserve the illustration and one readable text block. |
 | Share · share | Single heading, controls, poster. Keep all private story data out of exports. | Preview above actions on mobile. No timed exit. |
 
-Use Undertow in both reading directions. Keep the header stationary. Stagger related rows as units within the first second. With reduced motion or scripts disabled, show complete text and final values without waiting for animation. Verify the actual rendered deck at 320×680, 390×844, 1024×700 and a wide desktop. Shorten wording and remove repeated facts before shrinking type. Allow natural scrolling for long disclosures and dense data. Never clip a quote, legend or control to pass a height check.
+Use the wave transition in both reading directions. Keep the header stationary. Stagger related rows as units within the first second. With reduced motion or scripts disabled, show complete text and final values without waiting for animation. Verify the actual rendered deck at 320×680, 390×844, 1024×700 and a wide desktop. Shorten wording and remove repeated facts before shrinking type. Allow natural scrolling for long disclosures and dense data. Never clip a quote, legend or control to pass a height check.
 
-### Afterglow metric accent
+### Metric accent
 Use the original large, warm italic number and soft colored light trail on one or two measured highlights. The numeral is the data, not a second navigation index. Reserve compact, unnumbered rubrics for distinct editorial beats; the story headline carries the joke. Preserve normal desktop and mobile layouts, static readability and reduced motion. No screenshot is included as an asset.
 
 ### Project timeline
@@ -59,13 +59,13 @@ Use the [session leaders](references/EDITORIAL.md#project-timeline) from the rev
 One small left-aligned heading names the final screen near the controls; on phones it immediately precedes the preview. On desktop keep the picker and actions together on the left and the poster preview to the right; on narrow screens put the preview below the heading and the actions below the preview. The global navigation remains. Keep branding *inside* the preview/export: no second WRAIPPED / year headline outside it. The short GitHub credit is a muted line in the bottom-right corner of the PNG, below the last content row, in every variant and aspect ratio. The five reviewed prints are Class, Meme, Calendar, Summary and Terminal, in this order. Use an original redraw of a verified in-issue meme for public Meme by default. Keep the action and composition recognizable without private dialogue or unapproved photos. For a reviewed active-day count, draw an unmarked real calendar and make the scope clear. No fabricated dots or dates; highlight dates only on a separately authorized `year_grid`. Omit a print when its required facts are missing. Check interactions and actual PNGs in all three ratios (4:5, 9:16, 16:9).
 
 ### Current cover
-Keep the SIGNAL year above WRAIPPED. with a mint AI and the final period. Set both lines in upright Golos 900, rotate the group −5°, and size the lower line at 43.75% of the year. Keep the counters open and the lettering legible on a 320 px viewport.
+Keep the year above WRAIPPED. with a mint AI and the final period. Set both lines in upright Golos 900, rotate the group −5°, and size the lower line at 43.75% of the year. Keep the counters open and the lettering legible on a 320 px viewport.
 
-## Previous study — SAVE POINT
+## Previous studies (archived)
 
 Design study and implementation notes · 12 December 2026
 
-Open [SAVE POINT](demo-save-point.html) on a laptop. [TRACE](demo-trace.html) is the original self-contained build preserved for comparison. Both contain private demo prose and synthetic metrics. Only the reviewed posters are intended for sharing.
+Archived drafts live in `_local/old-demos/` (`demo-save-point.html` and `demo-trace.html`). Both contain private demo prose and synthetic metrics. Only the reviewed posters are intended for sharing.
 
 ## What the references changed
 
@@ -82,23 +82,23 @@ Open [SAVE POINT](demo-save-point.html) on a laptop. [TRACE](demo-trace.html) is
 - Desktop above 860 CSS pixels. The left column carries the observation and optional explanation. The right column holds the year, a single number, a list, a pixel illustration or the actual export canvas. Keep both columns within a 1640 px reading area. No phone frame.
 - Compact screens. Put the key image or number above the text. Place lists after their headings. Let longer content scroll. Keep navigation in a separate bottom area.
 - Ink #0d0b22, cream #fff7e6, peach #ffbc99. Body 18–26 px on desktop and 16–20 px on compact screens. Use the cut-corner wordmark inherited from TRACE only on the cover.
-- The sky and icons are decorative. Data only enters the posters through the existing reviewed fields. The local generator in scripts/generate_dusk.py uses Pillow to rebuild the bundled PNGs. Rendering a story needs Python's standard library only.
+- The sky and icons are decorative. Data only enters the posters through the existing reviewed fields. The local generator in `scripts/tools/generate_dusk.py` uses Pillow to rebuild the bundled PNGs. Rendering a story needs Python's standard library only.
 
 ## Acceptance
 
 Compare the same first five chapters in both builds. Ask readers what they remember, whether they can find the evidence and whether the reading pace feels comfortable. Prefer the version that improves recall of a personal moment and makes the evidence easier to find. A first-party audience test remains open.
 
-### Rhythm · assembled spreads
+### Assembled spreads
 Tie the ink to the subject: peach clock, violet calendar, acid terminal, blue autopilot, blush habits, deep-night waiting dial and peach receipt. A dense graph earns space by answering one question from the preceding scene or setting up the next. Preserve the computer meadow in chapter two and the direction-aware wave. Let illustrated narrative, reaction photos, typography and charts change density; do not make a rigid A/B sequence. On a reprint without daily counts use labeled month blocks, never simulated per-date intensity. A clock arc denotes a known interval, never estimated hourly volume. Move evidence into a disclosure rather than shrinking it to unreadable type.
 
-### SIGNAL Press · production rules
+### Production rules
 1. Keep one-line cover → computer meadow with session count → cobalt activity → human turn. The activity hero is the total, not the spread index. A quiet row holds sessions, active days and the active-day mean. The neighboring monthly chart switches between volumes and calendar-day means; preserve the exact endpoints, zero baseline and partial months. On phones reflow in reading order.
 2. Keep the rhythm clock peach and the calendar violet. For a sealed local series, draw 24 independent strokes whose fill follows each measured count; zero gets a track only. Stagger one sweep and change the mood with the selected hour. Use the actual 365/366 calendar with graded cells; let the reader scrub the dates. No per-hour curve from thresholds or per-date reconstruction from totals. For a publication-only reprint use duration arcs, distinct controls and exact inequality signs. Monthly evidence permits one tint per month by the stated rate, printed Gregorian dates and a monthly selector. The public calendar remains neutral by default.
-3. Colour the original optical SIGNAL print, do not put a flat panel behind cutouts. Carry the optical light, noise and direction to all four edges. Echo the subject in type and ink. A road needs sky, a trophy needs its ground, a telephone needs its horizon. Reframe the same plate on narrow screens, using a local text veil instead of clipping the subject. Preserve dark/light control contrast.
-4. The stationary controls float over the art. No full-width header/footer fills, gradients or banded masks, even mid-Undertow. At 320, 390 and 1440 inspect a forward and reverse turn at multiple instants with and without the chrome. Compare pixels between controls, not on the progress segments. Verify static and reduced-motion end states. Use `node tests/press_frames.cjs <offline.html> <local-proof-dir>` with local Playwright and sharp; keep private proof local.
+3. Colour the original optical print, do not put a flat panel behind cutouts. Carry the optical light, noise and direction to all four edges. Echo the subject in type and ink. A road needs sky, a trophy needs its ground, a telephone needs its horizon. Reframe the same plate on narrow screens, using a local text veil instead of clipping the subject. Preserve dark/light control contrast.
+4. The stationary controls float over the art. No full-width header/footer fills, gradients or banded masks, even mid-transition. At 320, 390 and 1440 inspect a forward and reverse turn at multiple instants with and without the chrome. Compare pixels between controls, not on the progress segments. Verify static and reduced-motion end states. Use `node tests/transition_frames.cjs <offline.html> <local-proof-dir>` with local Playwright and sharp; keep private proof local.
 
-### SIGNAL Crest · plate, role and print
-Keep the Press clock, colors, direction-aware turns and audio controls. Put the original computer meadow behind the session count as a whole environment: leave the field and the lower-right monitor visible at desktop size. Re-anchor the crop at 82% on phones and lift the copy into the sky. Never use `meadow.jpg` (the empty landscape), `preview-check.png`, or a deck screenshot instead of the original `terminal.png`. Keep the phone, trophy and road at the resolution of their own master cells, with no adjacent image seams.
+### Archetypes, emblems and prints
+Keep the clock, colors, direction-aware turns and audio controls. Put the original computer meadow behind the session count as a whole environment: leave the field and the lower-right monitor visible at desktop size. Re-anchor the crop at 82% on phones and lift the copy into the sky. Never use `meadow.jpg` (the empty landscape), `preview-check.png`, or a deck screenshot instead of the original `terminal.png`. Keep the phone, trophy and road at the resolution of their own master cells, with no adjacent image seams.
 
 **Owner pool · 12 earned roles, 11 visual constructions.** Keep the classifier (ROLES and portrait) and rarity unchanged. After the personal title and story are settled, the authoring agent chooses one fitting crest_shape on the private class card, independent of role. Prefer the defining verb over the broad job title: clicking, weaving, passing, opening. The same role may take a different silhouette in another story. A one-click tester takes Б01, not a swarm just because the badges also support conducting. Use the built-in role defaults only for legacy, absent or invalid selections. No path, URL, text parsing, arbitrary image or second share choice.
 

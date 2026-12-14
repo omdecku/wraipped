@@ -66,10 +66,10 @@ From a local copy, run this single command. It uses only bundled synthetic data,
 needs no third-party packages, and never opens a personal session.
 
 ```bash
-python -B examples/make_signal_demo.py --out signal-demo
+python -B examples/make_demo.py --out demo-preview
 ```
 
-Open `signal-demo/WRAIPPED.html` in your browser. The matching Markdown is in the
+Open `demo-preview/WRAIPPED.html` in your browser. The matching Markdown is in the
 same folder. Use a fresh output folder if those filenames already exist.
 
 ### Meet your coding archetype
@@ -82,7 +82,7 @@ same folder. Use a fresh output folder if those filenames already exist.
 
 ### Share a poster without sharing the whole story
 
-![Share Studio with the SIGNAL Studio Dock, four export cards, aspect-ratio switcher, tilted fact stickers and PNG download controls.](docs/images/studio.webp)
+![Share Studio with the Studio Dock, four export cards, aspect-ratio switcher, tilted fact stickers and PNG download controls.](docs/images/studio.webp)
 
 ## Privacy and coverage
 

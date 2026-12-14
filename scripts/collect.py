@@ -5,7 +5,7 @@ from pathlib import Path
 from profile_discovery import inventory, subagent_inventory, absolute
 from share_metrics import Metrics, REWORK
 from stats_snapshot import FIELD, checksum, phrase_candidate, phrase_digest
-from signal_metrics import SignalMetrics, resolve_timezone
+from activity_metrics import SignalMetrics, resolve_timezone
 from coding_metrics import CodingMetrics, antigravity_files, ag_session, ag_user, ag_cwd, file_stem
 from codex_store import CodexHistory, records, message as projected_message
 from source_inventory import supplementary, coverage_diagnostics
@@ -501,7 +501,7 @@ def main():
     if signal is not None:
         out['signal'] = signal.result(coding.native, out)
         if out['signal']['version']==2:
-            import atlas
+            import extra_metrics as atlas
             extension=atlas.measure(signal,coding.native,out['signal'])
             extension['receipt']=atlas.reviewed_cost(a.reviewed_claude_cost_report,a.cost_report_sha256,out['date_range'])
             atlas.bind(out['signal'],extension,out['date_range'])

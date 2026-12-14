@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Render a portable, offline story; static content works without JavaScript."""
-import crest
+import archetypes as crest
 import argparse, html, json, re, base64, sys
 from pathlib import Path
 from meme_review import verified_meme_count
 from edition_art import woff, plate_markup, bind_prints
 from stats_snapshot import verified_stats
-from rhythm import bind_comparison, comparison_scene, comparison_markdown, check_pacing, color_direction
-from signal_views import SCENES, bind_signal, signal_scene, signal_markdown
+from layout_flow import bind_comparison, comparison_scene, comparison_markdown, check_pacing, color_direction
+from insight_views import SCENES, bind_signal, signal_scene, signal_markdown
 
 E=html.escape
 
@@ -30,7 +30,7 @@ def meme_markup(c, meme_dir, online):
     m=c['meme']; key=m['template']; entry=meme_entry(m); mode=entry['mode']; captions=m['captions']; src=''
     if key == 'signal_spin':
         # Fixed, original artwork. No supplied SVG or rendered caption may enter the public canvas.
-        art=(Path(__file__).resolve().parents[1]/'assets/signal-spin.svg').read_bytes()
+        art=(Path(__file__).resolve().parents[1]/'assets/images/demo-spin.svg').read_bytes()
         src='data:image/svg+xml;base64,'+base64.b64encode(art).decode('ascii')
     f=meme_dir/(key+'.jpg') if meme_dir and key != 'signal_spin' else None
     if key in CATALOG and (not f or not f.is_file()):
@@ -256,20 +256,20 @@ def story_body(card):
 def slide(c,i,year,n,share=None,meme_dir=None,online=False,monitor=False,ru=False,*,press_total=None):
     k=c['kind']; layout=c.get('layout',''); layout=layout if layout in {'timeline','eras','duel','awards','persona','meme','poster','forecast','tracks','obsessions','achievement','quiz','cycle'} else ''; theme=i%6
     if c.get('layout')=='phrases':
-        from press import phrase_scene
+        from copy_templates import phrase_scene
         return phrase_scene(c,i,ru)
     afterglow=c.get('visual')=='afterglow'
     rubric=f'<p class="story-rubric">{E(c["rubric"])}</p>' if c.get('rubric') else ''
     label=E(c['title'])
     if c.get('insights')=='heatmap' and '_signal' in c:
-        from atlas_views import calendar_heading
+        from metric_captions import calendar_heading
         label=calendar_heading(c['title'],c['_signal'],year,ru)
     headline=f'<h1 class="headline reveal">{label}</h1>'
     title=(f'<h1 class="share-page-title">{E(c["title"])}</h1>' if k=='share' else
            f'<div class="story-heading">{rubric}{headline}</div>' if rubric else headline)
     caption=''
     if press_total is not None:
-        from atlas_views import measured_caption
+        from metric_captions import measured_caption
         caption=measured_caption(c,press_total,ru)
     body=caption or story_body(c)
     if '_comparison' in c:
@@ -494,20 +494,20 @@ def check_quiz(cards):
 def package_html(template, replacements):
     """Finish a pre-rendered document. Never reads or constructs a stats snapshot."""
     assets=Path(__file__).resolve().parents[1]/'assets'
-    for module in ('player','signal','studio'):
-        for ext in ('css','js'):
-            replacements[f'__{module.upper()}_{ext.upper()}__'] = (assets/f'{module}.{ext}').read_text(encoding='utf-8')
+    for module, filename in (('player','player'), ('signal','insights'), ('studio','studio')):
+        replacements[f'__{module.upper()}_CSS__'] = (assets/'styles'/f'{filename}.css').read_text(encoding='utf-8')
+        replacements[f'__{module.upper()}_JS__'] = (assets/'js'/f'{filename}.js').read_text(encoding='utf-8')
     # Shared player module: contains only the seven selected wire constructions.
     # No application model, WebGL layer or network assets are required.
-    replacements['__PLAYER_JS__']=(assets/'crest-motion.js').read_text(encoding='utf-8')+'\n'+replacements['__PLAYER_JS__']
+    replacements['__PLAYER_JS__']=(assets/'js'/'emblem-motion.js').read_text(encoding='utf-8')+'\n'+replacements['__PLAYER_JS__']
     for family in ('unbounded','golostext'):
-        font=woff((assets/f'{family}.ttf').read_bytes())
+        font=woff((assets/'fonts'/f'{family}.ttf').read_bytes())
         replacements[f'__{family.upper()}__']='data:font/woff;base64,'+base64.b64encode(font).decode('ascii')
-        replacements[f'__{family.upper()}_LICENSE__']=E((assets/f'{family}-OFL.txt').read_text(encoding='utf-8'))
-    for token,name in [('__FIELD__','signal-field'),('__ALT__','signal-alt'),('__GLOW__','signal-cover')]:
-        raw=(assets/f'{name}.jpg').read_bytes()
+        replacements[f'__{family.upper()}_LICENSE__']=E((assets/'fonts'/f'{family}-OFL.txt').read_text(encoding='utf-8'))
+    for token,name in [('__FIELD__','bg-field'),('__ALT__','bg-alt'),('__GLOW__','bg-cover')]:
+        raw=(assets/'images'/f'{name}.jpg').read_bytes()
         replacements[token]='data:image/jpeg;base64,'+base64.b64encode(raw).decode('ascii')
-    replacements['__RHYTHM_CSS__']='\n'.join((assets/name).read_text(encoding='utf-8') for name in ('rhythm.css','crest.css','atlas.css'))
+    replacements['__RHYTHM_CSS__']='\n'.join((assets/'styles'/name).read_text(encoding='utf-8') for name in ('layout.css','archetypes.css','metrics.css'))
     bind_prints(replacements,assets)
     return re.sub('|'.join(map(re.escape,replacements)),lambda m:replacements[m.group()],template)
 
@@ -603,21 +603,10 @@ def main():
     share=d.get('share') or {}
     if 'echo' in share or any('_meadow' in c for c in cards):
         raise ValueError('Never supply internal artwork fields')
-    if share and 'meme' not in share:
-        for mc in cards:
-            tpl=mc.get('meme',{}).get('template')
-            if not tpl:continue
-            mime='svg+xml' if tpl=='signal_spin' else 'jpeg'
-            if f'src="data:image/{mime};base64,' in meme_markup(mc,a.memes_dir,False):
-                caps=[x.strip() for x in (mc['meme'].get('captions') or []) if isinstance(x,str) and x.strip()]
-                sub=' · '.join(caps) if caps else str(mc.get('body','')).strip()
-                if mc.get('title','').strip() and sub:
-                    share['meme']=dict(template=tpl,title=mc['title'].strip(),subtitle=sub[:160])
-                break
     if 'meme' in share:
         poster=share['meme']
-        if not isinstance(poster,dict) or not all(isinstance(poster.get(k),str) and poster[k].strip() for k in ('title','subtitle','template')):
-            raise ValueError('Share meme requires its own title, subtitle and template')
+        if not isinstance(poster,dict) or poster.get('cleared') is not True or not all(isinstance(poster.get(k),str) and poster[k].strip() for k in ('title','subtitle','template')):
+            raise ValueError('Share meme requires cleared: true and its own title, subtitle and template')
         source=next((c for c in cards if c.get('meme',{}).get('template')==poster['template']),None)
         mime = 'svg+xml' if poster['template']=='signal_spin' else 'jpeg'
         if not source or f'src="data:image/{mime};base64,' not in meme_markup(source,a.memes_dir,False):
@@ -679,13 +668,13 @@ def main():
             c.pop('items',None)  # Only measured series appear in the deck, never an editorial approximation.
     bind_comparison(cards, measured)
     bind_signal(d, measured)
-    from press import bind_phrases
+    from copy_templates import bind_phrases
     bind_phrases(d,measured,a.stats)
     if len(cards)>20 and not (measured and measured.get('synthetic_demo') is True):
         raise ValueError('At most 20 chapters per personal issue (including cover and Share Studio)')
     if d.get('composition')=='rhythm':
         check_pacing(cards, measured)
-        from press import polish
+        from copy_templates import polish
         polish(cards,d.get('language')=='ru',year)
         if measured and not measured.get('synthetic_demo'):
             from stats_snapshot import FIELD

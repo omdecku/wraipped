@@ -10,8 +10,8 @@ import sys
 import tempfile
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT),str(ROOT/'scripts')]
-import crest
-from examples.signal_fixture import sample_native
+import archetypes as crest
+from examples.demo_fixture import sample_native
 
 
 def main():
@@ -24,7 +24,7 @@ def main():
         sample_native(tmp/'fixture')
         html=tmp/'optics.html'
         subprocess.run([sys.executable,'-B',str(ROOT/'scripts/render.py'),
-                        str(ROOT/'examples/signal-rpg-story.json'),str(html),
+                        str(ROOT/'examples/demo-full-story.json'),str(html),
                         '--stats',str(tmp/'fixture'/'stats.json')],check=True)
         base=html.read_text('utf8')
     data=re.search(r'<script type="application/json" id="data">(.*?)</script>',base,re.S)[1]

@@ -10,11 +10,11 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT/'scripts')]
-from examples.signal_fixture import sample_native
+from examples.demo_fixture import sample_native
 from render import project_share
-from signal_metrics import _labels
-import crest
-from signal_views import FACT_SCENES, _collectibles, bind_signal, facts
+from activity_metrics import _labels
+import archetypes as crest
+from insight_views import FACT_SCENES, _collectibles, bind_signal, facts
 from stats_snapshot import FIELD, checksum
 
 

@@ -3,8 +3,8 @@ from datetime import date,timedelta
 import re
 from decimal import Decimal
 from html import escape as E
-from signal_metrics import combined, streaks
-from signal_price import PRICE_AS_OF, PRICE_SOURCE
+from activity_metrics import combined, streaks
+from pricing import PRICE_AS_OF, PRICE_SOURCE
 
 
 def hook(ru):
@@ -25,7 +25,7 @@ def date_label(year, idx, ru):
 
 def hour_marks(hours,ru):
     """Fixed local-hour windows across the archive. The dial has its own live cursor."""
-    from signal_cards import _number
+    from insight_cards import _number
     if (not isinstance(hours,(list,tuple)) or len(hours)!=24
             or any(type(n) is not int or n<0 for n in hours) or not any(hours)):
         return ''
@@ -52,7 +52,7 @@ def overlap_mark(duration,ru):
 
 def measured_caption(card,total,ru):
     """Full-issue faces only. No private prose/metric extraction and no new payload fields."""
-    from signal_cards import NAMES, _number, _duration
+    from insight_cards import NAMES, _number, _duration
     def line(cls,number,unit):
         return f'<p class="fact-line {cls}"><strong>{E(number)}</strong> <span>{E(unit)}</span></p>'
     scene=card.get('insights')
@@ -134,7 +134,7 @@ def calendar_heading(title,signal,year,ru):
 
 def calendar_facts(signal,year,ru):
     """Structured measured facts for the calendar slide header."""
-    from signal_cards import _number
+    from insight_cards import _number
     days=signal['days']
     active=[i for i,n in enumerate(days) if n]
     if not active:
@@ -186,7 +186,7 @@ def money(micros):
 def best_commands(agents):
     # A subcommand is not itself an executable. Do not copy paths, arguments or aliases.
     from collections import Counter
-    from signal_native import COMMANDS
+    from native_metrics import COMMANDS
     tally=Counter()
     for name,n in combined(agents,'commands').items():
         if name in COMMANDS and name!='other':
@@ -208,7 +208,7 @@ def prompt_peak(s,year,ru):
 
 
 def prompt_peak_markup(record,ru):
-    from signal_cards import _number
+    from insight_cards import _number
     day,label,n=record
     title='Пик сообщений' if ru else 'Most prompts'
     unit=form(n,'сообщение','сообщения','сообщений') if ru else ('prompt' if n==1 else 'prompts')
@@ -218,7 +218,7 @@ def prompt_peak_markup(record,ru):
 
 def presentation(scene,s,year,ru):
     """Single source for headlines, fact rows, HTML and Markdown. Empty if not earned."""
-    from signal_cards import _duration, _number, NAMES, ranked
+    from insight_cards import _duration, _number, NAMES, ranked
     pick=lambda local,en:local if ru else en
     fmt=lambda n:_number(n,ru)
     day=lambda i:date_label(year,i,ru)
@@ -374,7 +374,7 @@ def evidence(s,ru):
     if sk_total:
         soft=sk.get('soft',0)
         if soft:
-            from signal_cards import NAMES
+            from insight_cards import NAMES
             sources=sk.get('by_source',{})
             who=', '.join(NAMES[k] for k in ('claude','codex','antigravity') if sources.get(k))
             parts=[]
@@ -429,7 +429,7 @@ def marks(scene,s,year,ru):
 
 
 def skill_detail(signal,ru):
-    from signal_cards import NAMES
+    from insight_cards import NAMES
     x=signal.get('_atlas',{}).get('skills')
     k=(x.get('confirmed',0)+x.get('soft',0)) if x else 0
     if not k:
@@ -451,7 +451,7 @@ def skill_detail(signal,ru):
 
 
 def skill_recap(signal,ru):
-    from signal_cards import _number, NAMES
+    from insight_cards import _number, NAMES
     x=signal.get('_atlas',{}).get('skills')
     k=(x.get('confirmed',0)+x.get('soft',0)) if x else 0
     if not k:
@@ -538,7 +538,7 @@ def months(readings,year,peak,ru,slider):
 
 def terminal_edits(signal,ru,*,markdown=False):
     """Gross confirmed Claude Code edits only; no Git history or other file totals."""
-    from signal_cards import _number
+    from insight_cards import _number
     code=signal.get('_atlas',{}).get('code',{})
     if (not isinstance(code,dict)
             or any(type(code.get(k)) is not int or code[k]<0 for k in ('changes','added','removed'))

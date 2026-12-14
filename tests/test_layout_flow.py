@@ -11,9 +11,9 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT),str(ROOT/'scripts')]
-from examples.signal_fixture import sample_native
-from rhythm import comparison, reading, check_pacing, bind_comparison, rows_for, color_direction
-from signal_metrics import verified_signal
+from examples.demo_fixture import sample_native
+from layout_flow import comparison, reading, check_pacing, bind_comparison, rows_for, color_direction
+from activity_metrics import verified_signal
 
 
 class Split(unittest.TestCase):
@@ -21,7 +21,7 @@ class Split(unittest.TestCase):
         return comparison({'sources_user_turns':sources,'user_turns':sum(sources.values())})
 
     def test_phrase_picks_are_optional_private_and_non_overlapping(self):
-        import press
+        import copy_templates as press
         from render import player_payload
         rows=[dict(text='голубой шар',count=8),dict(text='мой голубой шар',count=3)]
         stats=dict(user_turns=15,date_range=['2026-03-01','2026-03-11'],year=2026)
@@ -98,7 +98,7 @@ class SealedEdition(unittest.TestCase):
         cls.work=Path(temp.name)
         cls.snapshot=sample_native(cls.work/'only-synthetic-profiles')
         cls.path=cls.work/'only-synthetic-profiles/stats.json'
-        cls.story=ROOT/'examples/signal-rpg-story.json'
+        cls.story=ROOT/'examples/demo-full-story.json'
 
     def test_three_sources_same_scope(self):
         rows=comparison(self.snapshot)
@@ -136,7 +136,7 @@ class SealedEdition(unittest.TestCase):
         self.assertEqual(list(map(int,re.findall('data-bin="([0-9]+)"',html))),signal['hours']+signal['days'])
         self.assertEqual(len(re.findall('data-index="',html)),20)
         payload=json.loads(re.search(r'<script type="application/json" id="data">(.*?)</script>',html,re.S)[1])
-        self.assertIn('meme',payload['share'])
+        self.assertNotIn('meme',payload['share'])
         self.assertIn('echo',payload['share'])
         self.assertIn('year_shape',payload['share'].get('collectibles',{}))
         self.assertEqual(len(payload['share']['collectibles']['year_shape']),len(signal['days']))
@@ -220,9 +220,9 @@ class SealedEdition(unittest.TestCase):
 
     def test_signed_counterpoints_and_skill_slots(self):
         from datetime import date
-        import atlas_views as av
+        import metric_captions as av
         from render import activity_presentation,peak_markup,slide
-        from signal_views import bind_signal
+        from insight_views import bind_signal
         # A partial first month has the faster day, but not the largest volume.
         a=activity_presentation(date(2024,1,31),date(2024,2,29),
                                 {'2024-01':9,'2024-02':58},67,5,4,True)
@@ -248,7 +248,7 @@ class SealedEdition(unittest.TestCase):
         self.assertEqual(story['cards'],[{'kind':'text'}])
 
     def test_calendar_highlights_the_verified_count_only(self):
-        import atlas_views as av
+        import metric_captions as av
         for year,length,n,ru in [(2024,366,1,True),(2025,365,22,True),(2024,366,366,False)]:
             s={'days':[1]*n+[0]*(length-n)}
             title=av.calendar_copy(s,year,ru)[0]
@@ -259,7 +259,7 @@ class SealedEdition(unittest.TestCase):
             self.assertEqual(av.calendar_heading(title,{'days':[0]*length},year,ru),title)
 
     def test_measured_captions_follow_verified_windows_and_units(self):
-        import atlas_views as av
+        import metric_captions as av
         hours=[0]*24
         hours[0],hours[4],hours[5],hours[23]=2,3,7,7
         face=av.hour_marks(hours,True)
@@ -299,8 +299,8 @@ class SealedEdition(unittest.TestCase):
                 activity_presentation(*interval,monthly,total,active,6,True)
 
     def test_color_field_and_gesture_gate_are_bundled(self):
-        css=(ROOT/'assets/rhythm.css').read_text('utf-8')
-        player=(ROOT/'assets/player.js').read_text('utf-8')
+        css=(ROOT/'assets/styles/layout.css').read_text('utf-8')
+        player=(ROOT/'assets/js/player.js').read_text('utf-8')
         self.assertIn('background:var(--ribbon)',css)
         self.assertIn('mix-blend-mode:var(--process)',css)
         self.assertIn('draw-radii',css)
@@ -310,11 +310,11 @@ class SealedEdition(unittest.TestCase):
         self.assertIn('!e.isTrusted',player)
         self.assertIn('button.contains(e.target)',player)
         self.assertNotIn('new AudioEngine()',player[:player.index('async function start()')])
-        self.assertTrue((ROOT/'tests/press_frames.cjs').exists())
+        self.assertTrue((ROOT/'tests/transition_frames.cjs').exists())
 
     def test_terminal_uses_only_gross_verified_edits(self):
-        import atlas_views as av
-        from signal_views import bind_signal
+        import metric_captions as av
+        from insight_views import bind_signal
         code={'changes':2,'added':10,'removed':0}
         s={'_atlas':{'code':code}}
         view=av.terminal_edits(s,True)
@@ -333,7 +333,7 @@ class SealedEdition(unittest.TestCase):
             bind_signal(story,self.snapshot)
 
     def test_polish_strips_editorial_details_from_measured_slides(self):
-        from press import polish
+        from copy_templates import polish
         fake_detail=dict(mode='receipt',label='Токеномика · что в кэше?',
                          sections=[dict(title='Токеномика',text='97,3% из кэша')])
         code_det=dict(mode='receipt',label='Сколько строк кода?',

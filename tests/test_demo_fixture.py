@@ -9,9 +9,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT/'scripts')]
-from examples.signal_fixture import AUG_PEAK, _base_records, _events, sample_native
+from examples.demo_fixture import AUG_PEAK, _base_records, _events, sample_native
 from stats_snapshot import FIELD, checksum
-from signal_metrics import verified_signal
+from activity_metrics import verified_signal
 
 
 class SignalNativeFixture(unittest.TestCase):

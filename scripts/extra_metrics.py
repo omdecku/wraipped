@@ -4,7 +4,7 @@ import datetime as dt
 from hashlib import sha256
 import json
 import re
-from signal_native import _identity, _mapping, _array, _args, _claude_diff, _milliseconds, _GAP, category
+from native_metrics import _identity, _mapping, _array, _args, _claude_diff, _milliseconds, _GAP, category
 
 # Deliberately narrow. Exclude prose, data, config, notebooks and minified/vendor files.
 EXT = frozenset('py pyw js jsx mjs cjs ts tsx mts cts css scss less html htm vue svelte astro rs go java kt kts c cc cpp cxx h hpp cs fs swift m mm php rb sh bash ps1 lua r pl sql dart scala ex exs erl elm zig hs clj'.split())

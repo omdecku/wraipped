@@ -103,7 +103,7 @@ async function visit(browser,key) {
 }
 async function masters(browser){
   const folder=path.join(__dirname,'..','assets');
-  const source=(await fs.readFile(path.join(folder,'crest-motion.js'),'utf8')).split('/* Manual navigation')[0];
+  const source=(await fs.readFile(path.join(folder,'js','emblem-motion.js'),'utf8')).split('/* Manual navigation')[0];
   const ctx=await browser.newContext({offline:true,serviceWorkers:'block'});
   try{
     const p=await ctx.newPage();await p.addScriptTag({content:source+'\nwindow.paint=paintCrest;'});
@@ -112,7 +112,7 @@ async function masters(browser){
     for(let i=0;i<forms.length;i++){
       const shape=forms[i],measures=[];
       for(let j=0;j<4;j++){
-        const tier=['original','rare','epic','legendary'][j],file=path.join(folder,'crests',shape+'-'+tier+'.webp');
+        const tier=['original','rare','epic','legendary'][j],file=path.join(folder,'emblems',shape+'-'+tier+'.webp');
         const png=await p.evaluate(([shape,tier])=>{
           const c=document.createElement('canvas');c.width=c.height=960;c.getContext('2d',{willReadFrequently:true});
           window.paint(c,shape,tier,1.35);return c.toDataURL('image/png').split(',')[1];

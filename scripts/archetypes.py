@@ -161,7 +161,7 @@ def _plate(key, ink, *, shape=None):
         raise ValueError('Unbound SIGNAL plate')
     shape=resolve_shape(key,shape)
     stem=METAL.get(shape,shape)
-    path = Path(__file__).resolve().parents[1] / 'assets' / 'crests' / f'{stem}-{ink}.webp'
+    path = Path(__file__).resolve().parents[1] / 'assets' / 'emblems' / f'{stem}-{ink}.webp'
     raw = path.read_bytes()
     if (raw[:4] != b'RIFF' or raw[8:16] != b'WEBPVP8X'
             or int.from_bytes(raw[4:8], 'little') != len(raw)-8

@@ -41,8 +41,8 @@ class MemeReviewTests(unittest.TestCase):
         self.assertEqual(self.count(body), 4)
 
     def test_no_svg_optical_art_or_network_placeholder_count(self):
-        comic = picture('signal_spin', (ASSETS/'signal-spin.svg').read_bytes(), mime='svg+xml', mode='comic')
-        photo = picture('charlie', (ASSETS/'signal-field.jpg').read_bytes())
+        comic = picture('signal_spin', (ASSETS/'images'/'demo-spin.svg').read_bytes(), mime='svg+xml', mode='comic')
+        photo = picture('charlie', (ASSETS/'images'/'bg-field.jpg').read_bytes())
         missing = '<figure class="meme-frame meme-reaction template-fine">' \
                   '<img src="https://i.imgflip.com/wxica.jpg"></figure>'
         standalone = picture('charlie', self.charlie).split('>', 1)[1]

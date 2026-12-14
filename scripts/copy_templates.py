@@ -1,5 +1,5 @@
 """Bound, language-specific copy for the shared full-issue cut. No private prose inputs."""
-from signal_cards import NAMES
+from insight_cards import NAMES
 
 
 def mood(hour, ru):
@@ -29,7 +29,7 @@ def polish(cards, ru, year=None):
     def form(num,a,b,c):
         if 11<=num%100<=14:return c
         return a if num%10==1 else b if num%10 in (2,3,4) else c
-    import atlas_views as av
+    import metric_captions as av
     if cards and cards[0].get('kind')=='cover':
         # No private facts, numeric collage, story quote or second punchline on the cover.
         if cards[0].get('meme') or cards[0].get('metric_id'):
@@ -112,7 +112,7 @@ def phrase_card(rows,picks,stats,ru):
     """Use a reviewed subset. Keep exact counts, never merge near variants."""
     import re
     from datetime import date
-    from signal_cards import _number
+    from insight_cards import _number
     from stats_snapshot import phrase_candidate
     if not isinstance(picks,list) or not 1<=len(picks)<=6 or any(
             type(j) is not int or not 1<=j<=len(rows) for j in picks) or len(set(picks))!=len(picks):
@@ -169,8 +169,8 @@ def bind_phrases(story,stats,stats_path):
 
 def phrase_scene(card,index,ru):
     from html import escape as E
-    from signal_cards import _number
-    from atlas_views import form
+    from insight_cards import _number
+    from metric_captions import form
     first,*rest=card['items']
     n=first['value']
     unit=form(n,'раз','раза','раз') if ru else 'times'

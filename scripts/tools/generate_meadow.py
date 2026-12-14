@@ -31,4 +31,4 @@ for x in range(w):
             c = mix((173,213,40),(10,56,24),(y-front)/155+.14*sin(x/62)+n/650)
         grain = rng.gauss(0, 10 if y>=back else 4)
         art.putpixel((x,y),tuple(round(v+grain) for v in c))
-art.save(Path(__file__).resolve().parents[1]/'assets'/'meadow.jpg',quality=91)
+art.save(Path(__file__).resolve().parents[2]/'assets'/'images'/'meadow.jpg',quality=91)

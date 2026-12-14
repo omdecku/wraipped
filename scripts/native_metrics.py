@@ -435,9 +435,9 @@ class SignalNative:
         self.traces = {}
         self.children = defaultdict(set)
         self.input_by_session = Counter()
-        from signal_price import SignalPrice
+        from pricing import SignalPrice
         self.price = SignalPrice(year)
-        from atlas import Probe
+        from extra_metrics import Probe
         self.atlas_probe = Probe()
 
     def feed(self, src, sid, stamp, row, payload):

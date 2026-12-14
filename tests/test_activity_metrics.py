@@ -13,8 +13,8 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-import signal_metrics
-from signal_metrics import SignalMetrics, resolve_timezone, verified_signal
+import activity_metrics as signal_metrics
+from activity_metrics import SignalMetrics, resolve_timezone, verified_signal
 from stats_snapshot import FIELD, checksum
 
 UTC = dt.timezone.utc

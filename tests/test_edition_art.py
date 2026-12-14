@@ -12,7 +12,7 @@ from edition_art import ASSETS, SHEETS, woff, plate_markup, bind_prints
 class BundledArt(unittest.TestCase):
     def test_every_font_table_round_trips_even_if_compressed_length_is_equal(self):
         for font in ('unbounded','golostext'):
-            raw=(ASSETS/(font+'.ttf')).read_bytes()
+            raw=(ASSETS/'fonts'/(font+'.ttf')).read_bytes()
             packed=woff(raw)
             flavor,n=struct.unpack_from('>4sH',raw)
             self.assertEqual(struct.unpack_from('>4s4sIHHI',packed),

@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from examples.make_signal_demo import sample
+from examples.make_demo import sample
 
 
 class SignalServeTest(unittest.TestCase):
@@ -26,7 +26,7 @@ class SignalServeTest(unittest.TestCase):
         executable = getattr(sys, '_base_executable', sys.executable) if sys.platform == 'win32' else sys.executable
         cls.process = subprocess.Popen(
             [executable, '-B', '-u', str(ROOT/'scripts/render.py'),
-             str(ROOT/'examples/signal-story.json'), str(cls.html), '--stats',
+             str(ROOT/'examples/demo-classic-story.json'), str(cls.html), '--stats',
              str(cls.work/'stats.json'), '--serve'],
             cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             encoding='utf-8', errors='replace', text=True,

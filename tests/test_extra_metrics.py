@@ -11,16 +11,16 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT),str(ROOT/'scripts')]
-import atlas
-import atlas_views as av
-from signal_metrics import SignalMetrics, resolve_timezone
-from signal_native import SignalNative
-from signal_cards import available
+import extra_metrics as atlas
+import metric_captions as av
+from activity_metrics import SignalMetrics, resolve_timezone
+from native_metrics import SignalNative
+from insight_cards import available
 from stats_snapshot import checksum, FIELD
-from signal_views import bind_signal
-from rhythm import check_pacing
+from insight_views import bind_signal
+from layout_flow import check_pacing
 from render import project_share, slide
-from press import polish
+from copy_templates import polish
 
 EPOCH=dt.datetime(2026,1,1,tzinfo=dt.timezone.utc)
 t=lambda n:EPOCH+dt.timedelta(seconds=n)
@@ -183,7 +183,7 @@ class Atlas(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'awards'):
                 check_pacing([cover,card],{})
         self.assertNotIn('atlas',project_share({'atlas':{'skills':{'CANARY':4}}}))
-        studio=(ROOT/'assets/studio.js').read_text('utf8')
+        studio=(ROOT/'assets/js/studio.js').read_text('utf8')
         self.assertNotRegex(studio,r'ACTIVITY DATES PRIVATE|MON\s*.\s*SUN|SIGNAL\s*/\s*CLASS')
         self.assertIn('github.com/omdecku/wraipped',studio)
         self.assertIn('broadside',studio)

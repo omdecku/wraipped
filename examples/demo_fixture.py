@@ -31,9 +31,9 @@ TRANSLATIONS = {
 def _base_records():
     # Lazy import so the CLI can import the native fixture.
     if __package__:
-        from .make_signal_demo import records
+        from .make_demo import records
     else:
-        from make_signal_demo import records
+        from make_demo import records
     return records()
 
 

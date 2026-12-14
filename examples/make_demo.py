@@ -65,11 +65,11 @@ def main():
         work = Path(name)
         if args.classic:
             data = sample(work)
-            filename = 'signal-story.json'
+            filename = 'demo-classic-story.json'
         else:
-            from signal_fixture import sample_native
+            from demo_fixture import sample_native
             data = sample_native(work)
-            filename = 'signal-catalog.json' if args.catalog else 'signal-rpg-story.json'
+            filename = 'demo-catalog.json' if args.catalog else 'demo-full-story.json'
         story_path = ROOT / 'examples' / filename
         story = json.loads(story_path.read_text(encoding='utf8'))
         rows = data['share_metrics']

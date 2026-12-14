@@ -3,9 +3,9 @@ from collections import Counter, defaultdict
 import hashlib, json, re
 from urllib.parse import unquote
 from profile_discovery import transcripts
-from signal_native import (SignalNative, category, valid_model_id,
+from native_metrics import (SignalNative, category, valid_model_id,
                            _claude_diff, patch_lines, _TOOL_RESPONSE, _TOOL_FAILURE)
-from signal_price import SignalPrice
+from pricing import SignalPrice
 from codex_store import records, project, iso
 
 

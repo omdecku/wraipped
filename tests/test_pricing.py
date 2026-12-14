@@ -7,7 +7,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from signal_price import PRICE_AS_OF, SignalPrice, validate_estimate
+from pricing import PRICE_AS_OF, SignalPrice, validate_estimate
 
 NOW = datetime(2026, 12, 12, tzinfo=timezone.utc)
 HUMANS = {('claude', 'synthetic'): [NOW], ('claude', 'mirror'): [NOW]}

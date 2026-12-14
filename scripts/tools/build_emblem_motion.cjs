@@ -11,7 +11,7 @@ const width=960;
 const fine=new Set(['nautilus','swarm','ligature']);
 (async()=>{
   const output=process.argv[2];assert.ok(output,'Use a new output directory');
-  const src=await fs.readFile(path.join(__dirname,'..','assets','crest-motion.js'),'utf8');
+  const src=await fs.readFile(path.join(__dirname,'..','..','assets','js','emblem-motion.js'),'utf8');
   const source=src.split('/* Manual navigation')[0];
   assert.ok(source.includes('const paintCrest='));
   await fs.mkdir(output);

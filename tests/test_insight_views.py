@@ -10,7 +10,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from examples.make_signal_demo import sample
+from examples.make_demo import sample
 from stats_snapshot import checksum, FIELD
 
 
@@ -21,7 +21,7 @@ class SignalViews(unittest.TestCase):
         cls.addClassCleanup(temp.cleanup)
         cls.work = Path(temp.name)
         cls.canonical = sample(cls.work)
-        cls.example = json.loads((ROOT/'examples/signal-story.json').read_text(encoding='utf8'))
+        cls.example = json.loads((ROOT/'examples/demo-classic-story.json').read_text(encoding='utf8'))
 
     def setUp(self):
         self.stats = copy.deepcopy(self.canonical)
@@ -49,7 +49,7 @@ class SignalViews(unittest.TestCase):
             return doc, md, data
 
     def test_second_beat_keeps_exact_collector_metric_and_meadow(self):
-        fixture=json.loads((ROOT/'examples/signal-rpg-story.json').read_text(encoding='utf8'))
+        fixture=json.loads((ROOT/'examples/demo-full-story.json').read_text(encoding='utf8'))
         card=self.story['cards'][1]=copy.deepcopy(fixture['cards'][1])
         self.assertEqual((card['kind'],card['layout'],card['metric_id']),('metric','cycle','sessions'))
         doc,md,data=self.render()
@@ -150,17 +150,20 @@ class SignalViews(unittest.TestCase):
         # An original optical texture substituted for a real template cannot meet the floor,
         # even though its bytes form a valid JPEG. Delete the run-owned override to use the pin.
         substitute = self.work/'charlie.jpg'
-        substitute.write_bytes((ROOT/'assets/signal-field.jpg').read_bytes())
+        substitute.write_bytes((ROOT/'assets/images/bg-field.jpg').read_bytes())
         self.render(*args, fail='1 verified embedded images')
         substitute.unlink()
         doc,md,player = self.render(*args)
-        self.assertEqual(player['share']['meme']['template'],'puppet')
+        self.assertNotIn('meme',player['share'])
+        self.assertNotIn('PRIVATE CAPTION 0',json.dumps(player['share']))
         self.assertEqual(player['share']['echo'],'puppet')
         self.assertIn('PRIVATE CAPTION 0',md)
         self.assertEqual(doc.count('src="data:image/jpeg;base64,'),2)
         self.assertIn('https://i.imgflip.com/1hqk3u.jpg', doc)
         self.assertIn('https://i.imgflip.com/1hqk3u.jpg', md)
         self.story['share']['meme']=dict(title='QA',subtitle='Fixture',template='puppet')
+        self.render(*args,fail='cleared: true')
+        self.story['share']['meme']['cleared']=True
         doc,md,data = self.render(*args)
         self.assertEqual(data['share']['meme'],self.story['share']['meme'])
         self.assertEqual(data['share']['echo'],'puppet')
@@ -173,7 +176,7 @@ class SignalViews(unittest.TestCase):
         self.render(fail='--timezone')
         self.story['cards']=[dict(kind='rank', insights='class',kicker='Class',title='Test')]
         self.story.pop('share')
-        from signal_metrics import SignalMetrics, resolve_timezone
+        from activity_metrics import SignalMetrics, resolve_timezone
         from datetime import datetime, timezone
         m=SignalMetrics(2026,resolve_timezone('UTC'))
         m.add('codex', datetime(2026,1,1,tzinfo=timezone.utc))

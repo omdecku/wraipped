@@ -18,7 +18,7 @@ const {shareUI,drawPreview,prepareX}=(()=>{
   const validCalendar=Array.isArray(calendar)&&calendar.length===daysInYear;
   // One visible set. Never look for a private image unless a distinct
   // public caption + exact embedded asset passed the renderer's rights gate.
-  const approved=share?.meme;
+  const approved=share?.meme?.cleared===true?share.meme:null;
   const image=approved && approved.template &&
     document.querySelector('.template-'+CSS.escape(approved.template)+' .meme-photo');
   const meme=image&&(image.src.startsWith('data:image/jpeg;base64,') ||

@@ -9,10 +9,10 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from signal_cards import BADGES, CLASS_NAMES, available, rpg_markdown
-from signal_metrics import (FAMILIES, SignalMetrics, _busy_index, _derive, day_xp, level_for,
+from insight_cards import BADGES, CLASS_NAMES, available, rpg_markdown
+from activity_metrics import (FAMILIES, SignalMetrics, _busy_index, _derive, day_xp, level_for,
                             modifier, resolve_timezone, streaks, verified_signal)
-from signal_price import SignalPrice
+from pricing import SignalPrice
 from stats_snapshot import FIELD, checksum
 
 YEAR = 2026

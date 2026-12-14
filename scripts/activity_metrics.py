@@ -383,8 +383,8 @@ def _derive(s, stats):
 
 
 def _verify_rpg(s, stats, require, fixed_keys):
-    from signal_native import CATEGORIES, COMMANDS, EFFORTS, SURFACES, valid_model_id
-    from signal_price import validate_estimate
+    from native_metrics import CATEGORIES, COMMANDS, EFFORTS, SURFACES, valid_model_id
+    from pricing import validate_estimate
 
     def count(value):
         return type(value) is int and 0 <= value < 2**53

@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from collect import clean, timestamp
 from coding_metrics import CodingMetrics
-from signal_native import valid_model_id
+from native_metrics import valid_model_id
 from source_inventory import supplementary, coverage_diagnostics
 
 

@@ -3,10 +3,10 @@ import base64,hashlib,json,re,sys,subprocess,tempfile,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT),str(ROOT/'scripts')]
-import crest
-from signal_cards import BADGES
-from examples.signal_fixture import sample_native
-from rhythm import check_pacing
+import archetypes as crest
+from insight_cards import BADGES
+from examples.demo_fixture import sample_native
+from layout_flow import check_pacing
 from render import project_share
 
 class Crest(unittest.TestCase):
@@ -30,7 +30,7 @@ class Crest(unittest.TestCase):
                 self.assertEqual(art.count('data:image/'),1)
             if shape in crest.METAL:
                 self.assertEqual(base64.b64decode(crest._plate(key,'epic').split(',')[1]),
-                    (ROOT/'assets/crests'/(crest.METAL[shape]+'-epic.webp')).read_bytes())
+                    (ROOT/'assets/emblems'/(crest.METAL[shape]+'-epic.webp')).read_bytes())
         self.assertNotEqual(crest.NAMES['conductor'],crest.NAMES['foundry'])
         for ink,*_ in crest.TIERS:
             self.assertEqual(crest._plate('conductor',ink),crest._plate('foundry',ink))
@@ -57,7 +57,7 @@ class Crest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             d=Path(tmp)
             snapshot=sample_native(d/'fake')
-            src=ROOT/'examples/signal-rpg-story.json'
+            src=ROOT/'examples/demo-full-story.json'
             deck=json.loads(src.read_text('utf8'))
             chapter=next(c for c in deck['cards'] if c.get('insights')=='class')
             role=crest.edition(snapshot['signal']['badge_ids'])
@@ -158,7 +158,7 @@ class Crest(unittest.TestCase):
         self.assertEqual(crest.pick_echo(['puppet','drake']),'puppet')
         self.assertIsNone(crest.pick_echo([]))
         self.assertIsNone(crest.pick_echo(['unapproved asset']))
-        script=(ROOT/'assets/studio.js').read_text('utf8')
+        script=(ROOT/'assets/js/studio.js').read_text('utf8')
         for key in crest.ECHO_ORDER:self.assertIn(key+':[',script)
         body=script.split('function echoPoster(){',1)[1].split('function calendarPrint()',1)[0]
         self.assertNotRegex(body,r'drawImage|document\.|data\.cards|\.caption|\.body|\.subtitle')
@@ -167,7 +167,7 @@ class Crest(unittest.TestCase):
     def test_fresh_cut_rejects_missing_or_merged_stamps_and_binds_finale(self):
         with tempfile.TemporaryDirectory() as tmp:
             d=Path(tmp);s=sample_native(d/'fake')
-            src=ROOT/'examples/signal-rpg-story.json'
+            src=ROOT/'examples/demo-full-story.json'
             deck=json.loads(src.read_text('utf8'));cards=deck['cards']
             check_pacing(cards,s)
             with self.assertRaises(ValueError):

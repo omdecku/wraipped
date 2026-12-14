@@ -2,12 +2,12 @@
 from datetime import date, timedelta
 from html import escape as E
 from math import cos, sin, pi
-from signal_metrics import verified_signal
-import crest
-from press import mood
-import atlas_views as av
+from activity_metrics import verified_signal
+import archetypes as crest
+from copy_templates import mood
+import metric_captions as av
 
-from signal_cards import CLASS_NAMES as RPG_CLASSES, RPG_SCENES, available, coverage_notes, rpg_scene, rpg_markdown, streak_note
+from insight_cards import CLASS_NAMES as RPG_CLASSES, RPG_SCENES, available, coverage_notes, rpg_scene, rpg_markdown, streak_note
 
 SCENES = ('rhythm', 'heatmap', 'class') + RPG_SCENES
 CLASSES = {
@@ -58,7 +58,7 @@ def facts(s, approved):
 
 
 def _collectibles(config, signal, elected):
-    from signal_metrics import combined
+    from activity_metrics import combined
     valid = {'progression', 'tools', 'diff', 'clock', 'year_grid'}
     if (type(config) is not dict or not config or config.keys() - valid - {'facts'} or
             any(config[k] is not True for k in config.keys() & valid)):
@@ -121,7 +121,7 @@ def bind_signal(story, stats):
     approved = 'signal' in share
     if any('_signal' in c or 'signal' in c for c in cards) or 'signal' in story:
         raise ValueError('Never supply SIGNAL data in story JSON; choose insights by name')
-    from atlas import bind
+    from extra_metrics import bind
     signal = bind(verified_signal(stats or {}),(stats or {}).get('atlas'),(stats or {}).get('date_range'))
     if any('crest_shape' in c and c.get('insights')!='class' for c in cards):
         raise ValueError('Only the archetype chapter can select a crest_shape')
@@ -301,7 +301,7 @@ def signal_scene(card, year, index, title, body, detail, ru, *, hour_marks=False
             detail=av.terminal_edits(signal,ru) if card.get('_terminal_diff') else ''
         return rpg_scene(scene, signal, year, index, card['kicker'], title, body, detail, ru)
     if scene == 'class':
-        from signal_cards import print_scene
+        from insight_cards import print_scene
         return print_scene('class', ('','',[],[],''), index, card['kicker'],title,body,'',ru,
                            signal,year,crest_shape=card.get('crest_shape'))
     else:
