@@ -101,6 +101,9 @@ def project_id(cwd):
     if not isinstance(cwd,str) or not cwd.strip():
         return None
     path = cwd.strip().replace('\\','/').rstrip('/')
+    # Native Windows metadata may use an extended drive path for the same cwd.
+    if path.startswith('//?/') and re.match('^[A-Za-z]:', path[4:]):
+        path = path[4:]
     if re.match('^[A-Za-z]:', path):
         path = path.casefold()
     if not path or re.fullmatch(r'(?:[a-z]:|[a-z]:/users/[^/]+|/(?:home|Users)/[^/]+)',path) or path.split('/')[-1].casefold() in {'users','home','desktop','tmp','downloads','documents','projects','workspace','vc'}:

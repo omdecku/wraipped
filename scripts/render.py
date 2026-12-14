@@ -160,13 +160,18 @@ def activity_scene(card, title, body, ru=False):
     return left+right
 
 
-# A closed vocabulary of five route marks, in chronological order only.
+# A closed vocabulary of ten route marks, in chronological order only (first 5 preserved for <=5 eras).
 ERA_STATIONS=(
     ('burst','M12 0C13.3 7 17 10.7 24 12C17 13.3 13.3 17 12 24C10.7 17 7 13.3 0 12C7 10.7 10.7 7 12 0Z'),
     ('diamond','M12 0 24 12 12 24 0 12Z'),
     ('orbit','M12 1a11 11 0 1 0 0 22 11 11 0 1 0 0-22M12 7a5 5 0 1 0 0 10 5 5 0 1 0 0-10'),
     ('cross','M8 1H16V8H23V16H16V23H8V16H1V8H8Z'),
     ('pulse','M1 9H6V15H1ZM9 2H15V22H9ZM18 6H23V18H18Z'),
+    ('hex','M12 1 22 6.8V17.2L12 23 2 17.2V6.8Z'),
+    ('prism','M12 2 23 21H1Z'),
+    ('hourglass','M3 2H21L14.2 12 21 22H3L9.8 12Z'),
+    ('quad','M2 2H10V10H2ZM14 2H22V10H14ZM2 14H10V22H2ZM14 14H22V22H14Z'),
+    ('frame','M12 1 23 12 12 23 1 12ZM12 6.5 6.5 12 12 17.5 17.5 12Z'),
 )
 
 
@@ -181,14 +186,31 @@ def ranking(items, layout):
                          for i,it in enumerate(items))
             return f'<dl class="project-calendar">{rows}</dl>'
         rows=[]
+        two_rows = len(items) > 6
+        cols = (len(items) + 1) // 2 if two_rows else len(items)
         for j,it in enumerate(items,1):
             station,path=ERA_STATIONS[(j-1)%len(ERA_STATIONS)]
-            rows.append(f'<li style="--era-col:{j}" data-station="{station}"><div class="era-heading">'
+            if two_rows:
+                row_idx = 1 if j <= cols else 2
+                col_idx = j if j <= cols else j - cols
+                end_attr = ' data-row-end="1"' if col_idx == cols or j == len(items) else ''
+                style = f'--era-row:{row_idx};--era-col:{col_idx};--era-idx:{j}'
+            else:
+                end_attr = ''
+                style = f'--era-col:{j}'
+            if ' · ' in it['label']:
+                proj_name, proj_meta = it['label'].split(' · ', 1)
+                proj_html = f'{E(proj_name)} <span class="era-sessions">{E(proj_meta)}</span>'
+            else:
+                proj_html = E(it['label'])
+            rows.append(f'<li style="{style}" data-station="{station}"{end_attr}><div class="era-heading">'
                         f'<span class="era-period">{E(it["period"])}</span>'
-                        f'<strong class="era-project">{E(it["label"])}</strong></div>'
+                        f'<strong class="era-project">{proj_html}</strong></div>'
                         '<span class="era-marker" aria-hidden="true">'
                         f'<svg viewBox="0 0 24 24" focusable="false"><path fill-rule="evenodd" d="{path}"/></svg></span>'
                         f'<p class="era-description">{E(it["value"])}</p></li>')
+        if two_rows:
+            return f'<ol class="era-track" data-era-rows="2" style="--era-count:{len(rows)};--era-cols:{cols}">'+''.join(rows)+'</ol>'
         return f'<ol class="era-track" style="--era-count:{len(rows)}">'+''.join(rows)+'</ol>'
     rows=[]
     counts = layout == 'timeline' and items and all(type(it.get('value')) is int and it['value'] >= 0 for it in items)
@@ -381,8 +403,14 @@ def markdown_story(data):
                 lines.append('Archetype: **' + plain(share['signal'].get('archetype') or share['signal']['class_name']) + '**')
                 lines.append(('Редкость: ' if data.get('language')=='ru' else 'Rarity: ') + share['signal']['rarity'].title())
             if share.get('echo'):
-                position=next(j for j,c in enumerate(data['cards'],1) if c.get('meme',{}).get('template')==share['echo'])
-                lines.append(('Графический ремикс мема из главы ' if data.get('language')=='ru' else 'Meme redraw from chapter ')+f'{position:02} · '+plain(share['echo']))
+                position=next((j for j,c in enumerate(data['cards'],1)
+                               if c.get('meme',{}).get('template')==share['echo']),None)
+                ru=data.get('language')=='ru'
+                if position is None:
+                    label='Комикс выпуска: ' if ru else 'Story comic: '
+                else:
+                    label=('Графический ремикс мема из главы ' if ru else 'Meme redraw from chapter ')+f'{position:02} · '
+                lines.append(label+plain(share['echo']))
             for field in ('scope','caption'):
                 if share.get(field):
                     lines.append(plain(share[field]))
@@ -444,8 +472,8 @@ def project_share(share):
     if 'signal' in share:
         approval(share['signal'])
         result['signal']=crest.validate_projected(share['signal'])
-    if share.get('echo') in crest.ECHO_ORDER:
-        result['echo']=share['echo']
+    if 'echo' in share:
+        result['echo']=crest.reviewed_echo(share['echo'])
     if share.get('moments'):
         result['moments'] = poster(share['moments'])
     if share.get('meme'):
@@ -454,13 +482,15 @@ def project_share(share):
     return result
 
 
-def player_payload(story):
+def player_payload(story, *, comic_first=False):
     # Text lives in static markup. The enhanced player only needs these fields.
     result = {k: story[k] for k in ('year', 'language', 'share') if k in story}
     if 'ui' in story:
         keys = ('next','again','prev','pause','play','menu','close','sources','download','copy',
                 'post','share','copied','saved','noShare','caption','fail','sharePageTitle')
         result['ui'] = {k: v for k,v in story['ui'].items() if k in keys and isinstance(v,str)}
+    if comic_first:
+        result['comicFirst']=True  # Presentation only; never read from editorial JSON.
     if 'meme' in result.get('share',{}):
         result['share'] = dict(result['share'])
         result['share']['meme'] = {k:v for k,v in result['share']['meme'].items() if k != 'name'}
@@ -601,7 +631,8 @@ def main():
             card.pop('body',None)
     if sum(c['kind']=='share' for c in cards)>1 or any(c['kind']=='share' for c in cards[:-1]):raise ValueError('Share card must be last')
     share=d.get('share') or {}
-    if 'echo' in share or any('_meadow' in c for c in cards):
+    comic_first = 'echo' in share and 'meme' in share
+    if any('_meadow' in c for c in cards):
         raise ValueError('Never supply internal artwork fields')
     if 'meme' in share:
         poster=share['meme']
@@ -684,10 +715,12 @@ def main():
         share['sample'] = bool(measured and measured.get('synthetic_demo') is True)
         if share['sample']:
             share['scope'] = 'DEMO · SYNTHETIC DATA'
-        echo=crest.pick_echo([c.get('meme',{}).get('template') for c in cards])
-        if echo:share['echo']=echo
         d['share'] = share = project_share(share)
-    payload=json.dumps(player_payload(d),ensure_ascii=False,separators=(',',':')).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
+        if 'echo' not in share:
+            # Backward compatibility only. Includes the verified synthetic demo.
+            echo=crest.pick_echo([c.get('meme',{}).get('template') for c in cards])
+            if echo:share['echo']=echo
+    payload=json.dumps(player_payload(d,comic_first=comic_first),ensure_ascii=False,separators=(',',':')).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
     template=(Path(__file__).resolve().parents[1]/'assets/story.html').read_text(encoding='utf-8')
     lang=d.get('language','en'); lang=lang if re.fullmatch('[a-zA-Z-]{2,12}',lang) else 'en'
     # Reserve the terminal illustration for a single tool-related highlight.
@@ -696,7 +729,19 @@ def main():
     monitor=next((j for j in eligible if cards[j].get('metric_id','').endswith('_tool_calls')),eligible[0] if eligible else None)
     # Pass a bound aggregate to the full-edition HTML only, never into public share or JSON.
     press_total=(measured or {}).get('user_turns') if d.get('composition')=='rhythm' else None
-    replacements={'__LANG__':lang,'__YEAR__':str(year),'__COVERAGE__':E(d['coverage']),'__SOURCE_LABEL__':E(d.get('ui',{}).get('sources','Источники и ограничения' if lang=='ru' else 'Sources and limitations')),'__SLIDES__':'\n'.join(color_direction(slide(c,i,year,len(cards),share,a.memes_dir,a.online_memes,i==monitor,lang=='ru',press_total=press_total)) for i,c in enumerate(cards)),'__WRAPPED_DATA__':payload}
+    studio_cat = {}
+    sig = (share or {}).get('signal')
+    if isinstance(sig, dict) and sig.get('rarity'):
+        arch_items, shape_thumbs = crest.studio_catalog(sig['rarity'])
+        if arch_items:
+            studio_cat['archetypes'] = arch_items
+        if shape_thumbs:
+            studio_cat['shapes'] = shape_thumbs
+        arch_stickers = crest.archetype_stickers(measured, year)
+        if arch_stickers:
+            studio_cat['stickers'] = arch_stickers
+    studio_json = json.dumps(studio_cat, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
+    replacements={'__LANG__':lang,'__YEAR__':str(year),'__COVERAGE__':E(d['coverage']),'__SOURCE_LABEL__':E(d.get('ui',{}).get('sources','Источники и ограничения' if lang=='ru' else 'Sources and limitations')),'__SLIDES__':'\n'.join(color_direction(slide(c,i,year,len(cards),share,a.memes_dir,a.online_memes,i==monitor,lang=='ru',press_total=press_total)) for i,c in enumerate(cards)),'__WRAPPED_DATA__':payload,'__STUDIO_CATALOG__':studio_json}
     if a.min_internet_memes:
         visible = verified_meme_count(replacements['__SLIDES__'], a.memes_dir, CATALOG)
         if visible < a.min_internet_memes:

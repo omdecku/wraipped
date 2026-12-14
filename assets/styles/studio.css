@@ -4,14 +4,48 @@
 .enhanced .share .share-page-title{color:#fff8e9;font-size:clamp(26px,3.3vw,54px);line-height:1.04}
 .enhanced .slide.share .visual{min-width:0;width:100%;margin:0;align-self:center}
 .enhanced .slide.share .share-visual{
-  display:grid;place-items:center;position:relative;width:100%;height:min(75dvh,calc(100dvh - 190px));
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  position:relative;width:100%;height:min(75dvh,calc(100dvh - 190px));
   container-type:size;isolation:isolate;overflow:clip;touch-action:pan-y;
 }
 .studio-deck{
-  --studio-aspect:.8;position:relative;width:min(73cqw,calc(94cqh * var(--studio-aspect)));
-  aspect-ratio:var(--studio-aspect);perspective:1300px;isolation:isolate;
+  --studio-aspect:.8;position:relative;width:min(73cqw,calc(84cqh * var(--studio-aspect)));
+  aspect-ratio:var(--studio-aspect);perspective:1300px;isolation:isolate;flex:0 0 auto;
 }
-.studio-deck[data-ratio="16:9"]{width:min(75cqw,calc(94cqh * var(--studio-aspect)))}
+.studio-deck[data-ratio="16:9"]{width:min(75cqw,calc(84cqh * var(--studio-aspect)))}
+.studio-tweak{
+  position:relative;z-index:3;display:flex;justify-content:center;align-items:center;
+  min-height:38px;max-width:100%;flex:none;
+}
+.studio-tweak[hidden]{display:none}
+.studio-tweak-trigger{
+  display:inline-flex;align-items:center;gap:6px;padding:7px 16px;border-radius:999px;
+  border:1px solid #d9e4ff24;background:linear-gradient(155deg,#141d42cc,#0a0f26dd);
+  color:#b8c7eb;font:600 13px/1.2 Golos,sans-serif;letter-spacing:-.01em;cursor:pointer;
+  box-shadow:0 8px 22px #00000040,inset 0 1px 0 #ffffff14;
+}
+.studio-tweak-trigger[hidden],.studio-tweak-bar[hidden]{display:none}
+.studio-tweak-trigger:is(:hover,:focus-visible){
+  color:#fff8e9;border-color:#8cffcc66;background:linear-gradient(155deg,#192554e6,#0d1433f2);
+}
+.studio-tweak-bar{
+  display:inline-flex;align-items:center;gap:6px;padding:4px 6px;border-radius:999px;
+  border:1px solid #d9e4ff2e;background:linear-gradient(155deg,#141d42eb,#0a0f26f2);
+  box-shadow:0 10px 26px #00000055,inset 0 1px 0 #ffffff1c;max-width:min(94cqw,420px);
+}
+.studio-tweak-nav,.studio-tweak-reset{
+  display:inline-flex;align-items:center;justify-content:center;border-radius:999px;
+  border:1px solid #dde7ff22;background:#ffffff0d;color:#e6eeff;cursor:pointer;
+  font:700 16px/1 Golos,sans-serif;min-width:32px;height:30px;padding:0 8px;flex:none;
+}
+.studio-tweak-reset{font-size:12px;font-weight:650;color:#b8c7eb;padding:0 10px}
+.studio-tweak-nav:is(:hover,:focus-visible),.studio-tweak-reset:is(:hover,:focus-visible){
+  background:#ffffff1f;border-color:#8cffcc66;color:#fff8e9;
+}
+.studio-tweak-label{
+  color:#fff8e9;font:650 13px/1.15 Golos,sans-serif;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;padding:0 6px;min-width:0;max-width:240px;font-variant-numeric:tabular-nums;
+}
 .studio-front,.studio-wing{position:absolute;inset:0;width:100%;height:100%;border:0;box-shadow:0 12px 26px #0005}
 .studio-front{z-index:2;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transform-style:preserve-3d}
 .studio-front::after{
@@ -146,7 +180,13 @@
   .enhanced .slide.share .studio-ico{width:15px;height:15px}
   .enhanced .slide.share .variant-dots:has(button:nth-child(7)){display:flex;overflow-x:auto;gap:4px;padding-block:4px;scrollbar-width:thin}
   .enhanced .slide.share .variant-dots:has(button:nth-child(7)) button{flex:none;padding-inline:12px}
-  .studio-deck{width:min(74cqw,calc(94cqh * var(--studio-aspect)))}
+  .studio-deck{width:min(74cqw,calc(82cqh * var(--studio-aspect)))}
+  .enhanced .slide.share .share-visual{gap:6px}
+  .studio-tweak{min-height:32px}
+  .studio-tweak-trigger{padding:5px 12px;font-size:12px}
+  .studio-tweak-nav,.studio-tweak-reset{min-width:28px;height:26px;font-size:14px}
+  .studio-tweak-reset{font-size:11px;padding:0 8px}
+  .studio-tweak-label{font-size:12px;max-width:170px}
 }
 @media(max-width:360px){
   .enhanced .slide.share .share-controls button{font-size:12px}
@@ -191,7 +231,7 @@
   .enhanced .slide.share .share-controls[data-collectibles] .variant-dots button{padding-inline:10px}
 }
 @media print{
-  .enhanced .slide.share :is(.share-controls,.studio-deck){display:none}
+  .enhanced .slide.share :is(.share-controls,.studio-deck,.studio-tweak){display:none}
   .enhanced .slide.share .share-visual{height:auto;container-type:normal}
   .enhanced .slide.share .share-static{display:block}
 }

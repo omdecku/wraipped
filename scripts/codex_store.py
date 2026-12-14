@@ -7,6 +7,7 @@ from pathlib import Path
 import sqlite3
 
 from native_store import columns, snapshot
+from session_origin import codex_origin
 
 ITEMS = ('userMessage', 'agentMessage', 'commandExecution', 'fileChange', 'mcpToolCall',
          'collabAgentToolCall', 'webSearch', 'imageView', 'imageGeneration', 'sleep',
@@ -139,7 +140,8 @@ class CodexHistory:
     def __init__(self, path, issues):
         self.path, self.issues = Path(path), issues
         self.rows = []
-        self.audit = dict(status='missing', foreground_threads=0, child_threads=0, unknown_threads=0)
+        self.origins = {}
+        self.audit = dict(status='missing', foreground_threads=0, child_threads=0, automated_threads=0, unknown_threads=0)
 
     def load(self):
         from contextlib import ExitStack
@@ -158,7 +160,14 @@ class CodexHistory:
                 timings = columns(db, 'thread_items')
                 begin = 'coalesce(started_at_ms,created_at_ms)' if 'started_at_ms' in timings else 'created_at_ms'
                 finish = 'completed_at_ms' if 'completed_at_ms' in timings else 'created_at_ms'
-                metadata = {r[0]:r[1:] for r in meta.execute('SELECT id,source,created_at,cwd,model FROM threads')}
+                fields = columns(meta, 'threads')
+                optional = [name if name in fields else 'NULL' for name in ('originator','thread_source')]
+                metadata = {r[0]:r[1:] for r in meta.execute('SELECT id,source,created_at,cwd,model,' + ','.join(optional) + ' FROM threads')}
+                self.origins = {sid:dict(source=data[0], **{name:value for name,value in
+                    zip(('originator','thread_source'),data[4:]) if value is not None}) for sid,data in metadata.items()}
+                def session_metadata(sid):
+                    data = metadata[sid]
+                    return dict(id=sid,cwd=data[2],**self.origins[sid])
                 counts, kinds = Counter(), Counter()
                 # json_remove happens inside SQLite: reasoning is excluded by the WHERE clause;
                 # output bodies, search results and images never enter Python for telemetry.
@@ -176,15 +185,15 @@ class CodexHistory:
                         counts['unknown_threads'] += int(sid != current)
                         current = sid
                         continue
-                    source, created, cwd, model = data
-                    if subagent(source):
+                    source, created, cwd, model, originator, thread_source = data
+                    origin = codex_origin(self.origins[sid])
+                    if subagent(source) or origin == 'subagent':
                         counts['child_threads'] += int(sid != current)
                         current = sid
                         continue
                     if sid != current:
-                        counts['foreground_threads'] += 1
-                        self.rows.append(dict(type='session_meta', timestamp=iso(created), payload=dict(
-                            id=sid, source=source, cwd=cwd)))
+                        counts['automated_threads' if origin in ('automation', 'exec') else 'foreground_threads'] += 1
+                        self.rows.append(dict(type='session_meta', timestamp=iso(created), payload=session_metadata(sid)))
                         # Metadata model is current, not historical per-turn evidence. Do not invent turn contexts.
                         current = sid
                     try:
@@ -200,9 +209,9 @@ class CodexHistory:
                                              iso(end_ms, milliseconds=True)))
                 if {'thread_id','turn_id','status','completed_at'}.issubset(columns(db, 'thread_turns')):
                     for sid, turn, ended in db.execute("SELECT thread_id,turn_id,completed_at FROM thread_turns WHERE status='interrupted'"):
-                        if sid in metadata and not subagent(metadata[sid][0]) and iso(ended):
+                        if sid in metadata and not subagent(metadata[sid][0]) and codex_origin(self.origins[sid]) != 'subagent' and iso(ended):
                             # Separate metadata prevents the previous thread's ID leaking across this row.
-                            self.rows.extend([dict(type='session_meta', timestamp=iso(ended), payload=dict(id=sid)),
+                            self.rows.extend([dict(type='session_meta', timestamp=iso(ended), payload=session_metadata(sid)),
                                               dict(type='event_msg', timestamp=iso(ended), payload=dict(type='turn_aborted',turn_id=turn))])
                 self.audit = dict(status='ok', **{k:counts[k] for k in self.audit if k != 'status'},
                                   item_types=dict(sorted(kinds.items())))
@@ -210,6 +219,7 @@ class CodexHistory:
             self.issues['codex_sqlite_unreadable_or_unsupported'] += 1
             self.audit['status'] = 'error'
             self.rows.clear()
+            self.origins.clear()
         return self
 
     def records(self):

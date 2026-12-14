@@ -157,6 +157,70 @@ class CodexStoreTests(unittest.TestCase):
         self.assertEqual(failed['native_store_coverage'][0]['status'],'error')
         self.assertEqual(failed['issues']['codex_sqlite_unreadable_or_unsupported'],1)
 
+    def test_thread_origin_excludes_vscode_automation_and_its_legacy_jsonl_mirror(self):
+        self.thread('job')
+        self.meta.execute('ALTER TABLE threads ADD COLUMN thread_source TEXT')
+        self.meta.execute('ALTER TABLE threads ADD COLUMN originator TEXT')
+        self.meta.execute("UPDATE threads SET thread_source='user'")
+        self.meta.execute("UPDATE threads SET thread_source='automation',originator='Codex Desktop' WHERE id='job'")
+        self.meta.commit()
+        self.user('human')
+        self.user('automatic',sid='job')
+        self.item('commandExecution','job-call',sid='job',command='git status',status='completed',exitCode=0)
+        self.db.execute("INSERT INTO thread_turns VALUES('job','interrupted-job','interrupted',1795435200)")
+        self.db.commit()
+        folder=self.home/'sessions';folder.mkdir()
+        # Older rollout metadata omits thread_source. Paired SQLite must gate it too.
+        rows=[dict(type='session_meta',payload=dict(id='job',source='vscode')),
+              dict(type='event_msg',timestamp='2026-11-23T12:00:00Z',payload=dict(type='user_message',message='Check this change')),
+              dict(type='response_item',timestamp='2026-11-23T12:00:01Z',payload=dict(type='function_call',name='Read',call_id='jsonl-job-call'))]
+        (folder/'job.jsonl').write_text('\n'.join(json.dumps(r) for r in rows),encoding='utf-8')
+        data=self.collect()
+        self.assertEqual(data['sessions_with_user_turns'],1)
+        self.assertEqual(data['user_turns'],1)
+        self.assertNotIn('codex_tool_calls',data['share_metrics'])
+        self.assertNotIn('codex_aborted_turns',data['share_metrics'])
+        self.assertEqual(data['coding_metrics']['automated_by_source']['codex']['sessions'],1)
+        self.assertEqual(data['native_store_coverage'][0]['automated_threads'],1)
+        self.assertEqual(data,self.collect('--evidence'))
+
+    def test_explicit_jsonl_thread_origin_and_sqlite_exec_originator_are_respected(self):
+        self.thread('exec')
+        self.meta.execute('ALTER TABLE threads ADD COLUMN originator TEXT')
+        self.meta.execute("UPDATE threads SET originator='codex_exec' WHERE id='exec'")
+        self.meta.commit()
+        self.user('human');self.user('exec-prompt',sid='exec')
+        folder=self.home/'sessions';folder.mkdir()
+        rows=[dict(type='session_meta',payload=dict(id='job',source='vscode',thread_source='automation')),
+              dict(type='event_msg',timestamp='2026-11-23T12:00:00Z',payload=dict(type='user_message',message='A scheduled prompt'))]
+        (folder/'job.jsonl').write_text('\n'.join(json.dumps(r) for r in rows),encoding='utf-8')
+        data=self.collect()
+        self.assertEqual(data['sessions_with_user_turns'],1)
+        self.assertEqual(data['native_store_coverage'][0]['foreground_threads'],1)
+        self.assertEqual(data['native_store_coverage'][0]['automated_threads'],1)
+
+    def test_agent_created_thread_is_classified_as_child_and_excluded_from_foreground_tools(self):
+        self.thread('agent-child')
+        self.meta.execute('ALTER TABLE threads ADD COLUMN thread_source TEXT')
+        self.meta.execute("UPDATE threads SET thread_source='user' WHERE id='t1'")
+        self.meta.execute("UPDATE threads SET thread_source='agent_created_thread' WHERE id='agent-child'")
+        self.meta.commit()
+        self.user('human')
+        self.item('commandExecution','child-call',sid='agent-child',command='git status',status='completed',exitCode=0)
+        data=self.collect()
+        self.assertEqual(data['sessions_with_user_turns'],1)
+        self.assertNotIn('codex_tool_calls',data['share_metrics'])
+        self.assertEqual(data['native_store_coverage'][0]['foreground_threads'],1)
+        self.assertEqual(data['native_store_coverage'][0]['child_threads'],1)
+
+    def test_item_ids_are_scoped_to_thread_not_globally_unique(self):
+        self.thread('second')
+        self.user('same-local-id')
+        self.user('same-local-id',sid='second',time='2026-11-23T12:00:05+00:00')
+        data=self.collect()
+        self.assertEqual(data['user_turns'],2)
+        self.assertEqual(data['sessions_with_user_turns'],2)
+
     def test_sqlite_only_profiles_are_discovered_and_excludable(self):
         self.user('one')
         self.assertEqual(self.collect(defaults=True)['user_turns'],1)

@@ -16,7 +16,7 @@ class Crest(unittest.TestCase):
         self.assertEqual(tuple(crest.SHAPES[k] for k,*_ in crest.ROLES),expected)
         self.assertEqual(set(crest.KINETIC),{'swarm','nautilus','ligature','ring','shuttle','iris','folio'})
         self.assertEqual(crest.METAL,{'cursor':'conductor','helix':'translator',
-                                      'keycap':'workbench','bolt':'voltage'})
+                                      'keycap':'workbench','bolt':'voltage','gauntlet':'gauntlet'})
         self.assertTrue(set(crest.KINETIC).isdisjoint(crest.METAL))
         for key,req,names,_ in crest.ROLES:
             shape=crest.SHAPES[key]
@@ -36,11 +36,76 @@ class Crest(unittest.TestCase):
             self.assertEqual(crest._plate('conductor',ink),crest._plate('foundry',ink))
         with self.assertRaises(ValueError):crest._bound_crest('swarm','epic',True)
 
+    def test_curated_models_have_distinct_masks_and_match_the_author_guide(self):
+        from collections import Counter
+        self.assertEqual(len(crest.ROLES),12)
+        self.assertEqual(len(crest.CURATED),24)
+        self.assertEqual(len({ru for ru,_,_ in crest.CURATED.values()}),24)
+        self.assertEqual(Counter(shape for _,shape,_ in crest.CURATED.values()),
+                         {shape:2 for shape in crest.APPROVED_SHAPES})
+        guide=(ROOT/'references/ARCHETYPES.md').read_text('utf8')
+        self.assertEqual(crest.CURATED['Skill Collector'],('Коллекционер скиллов','gauntlet','gauntlet'))
+        masks=set()
+        for en,(ru,shape,stem) in crest.CURATED.items():
+            self.assertLessEqual(max(len(ru),len(en)),26)
+            self.assertTrue(en.isascii() and re.search('[а-яё]',ru))
+            self.assertIn(f'| {en} | {ru} | `{shape}` |',guide)
+            self.assertRegex(stem,r'^[a-z_]+$')
+            inks,alpha=set(),set()
+            for tier,*_ in crest.TIERS:
+                art=crest._bound_crest('relay',tier,True,shape=shape,archetype=en)
+                self.assertIn(f'data-motif="{stem}"',art)
+                wire = stem in crest.WIRE
+                model = (crest.WIRE if wire else crest.SOLID)[stem]
+                self.assertEqual('data-kinetic' in art,wire)
+                self.assertEqual(f'data-motion="{model}"' in art,wire)
+                self.assertIn(f'data-rarity="{tier}"',art)
+                self.assertEqual(art.count('data:image/'),1)
+                raw=base64.b64decode(art.split('base64,')[1].split('"')[0],validate=True)
+                master = f'opal/{model}.webp' if wire else f'{model}-epic.webp'
+                self.assertEqual(raw,(ROOT/'assets/emblems'/master).read_bytes())
+                # The last collection is still available for future art direction.
+                self.assertTrue((ROOT/'assets/emblems'/f'{stem}-{tier}.webp').is_file())
+                self.assertEqual(raw[30:34],b'ALPH')
+                length=int.from_bytes(raw[34:38],'little')
+                self.assertGreater(length,1024)
+                self.assertLess(len(raw),125_000)
+                alpha.add(hashlib.sha256(raw[38:38+length]).digest())
+                inks.add(hashlib.sha256(raw).digest())
+            self.assertEqual(len(inks),1,en)
+            self.assertEqual(len(alpha),1,en)
+            self.assertTrue(masks.isdisjoint(alpha),en)
+            masks.update(alpha)
+        self.assertEqual(len(masks),24)
+        for choice in ['../bad','gauntlet','Pixel Nitpicker',{},['Skill Collector']]:
+            with self.assertRaises(ValueError):
+                crest._plate('relay','epic',shape='gauntlet',archetype=choice)
+
+    def test_kinetic_and_metal_prints_share_the_same_immutable_menu(self):
+        self.assertEqual(len(crest.WIRE),12)
+        self.assertEqual(len(crest.SOLID),12)
+        self.assertTrue(set(crest.WIRE).isdisjoint(crest.SOLID))
+        self.assertTrue(crest.KINETIC.issubset(crest.WIRE.values()))
+        self.assertEqual(len(set(crest.WIRE.values()) | set(crest.SOLID.values())),24)
+        self.assertEqual(crest.studio_catalog('../epic'),([],{}))
+        items, thumbs = crest.studio_catalog('original')
+        self.assertEqual(len(items),24)
+        self.assertEqual(set(thumbs),set(crest.SOLID.values()))
+        self.assertEqual({i['art'] for i in items if i['wire']},set(crest.WIRE.values()))
+        self.assertTrue(all(i['art'] in thumbs for i in items if not i['wire']))
+        for tier,*_ in crest.TIERS:
+            self.assertEqual((items,thumbs),crest.studio_catalog(tier))
+        script = (ROOT/'assets/js/emblem-motion.js').read_text('utf8')
+        self.assertIn("paintCrest(canvas,shape,'opal',clock)",script)
+        self.assertNotIn('dataset.rarity',script)
+        for key in crest.WIRE.values():
+            self.assertIn(f"shape==='{key}'",script)
+
     def test_art_direction_is_separate_from_earned_marks(self):
         req=crest.ROLES[0][1]
         role=crest.edition(req)
         self.assertEqual(role['class_id'],'conductor')
-        self.assertEqual(len(crest.APPROVED_SHAPES),11)
+        self.assertEqual(len(crest.APPROVED_SHAPES),12)
         fallback=crest.crest_art(req,True)
         for option in (None, '', '/cursor', 'Cursor', 'cursor.webp', 'unapproved', ['cursor'], {}, True, '../conductor', '<svg>'):
             self.assertEqual(crest.crest_art(req,True,shape=option),fallback)
@@ -81,8 +146,7 @@ class Crest(unittest.TestCase):
             self.assertEqual(len(set(reports)),1)
 
     def test_eleven_approved_geometries_twelve_roles_four_inks(self):
-        # The WebP ALPH payload is losslessly encoded. A new light treatment
-        # can change RGB but not the mask, pose or camera of the model.
+        # Stock may vary, RGBA and geometry must not, even for legacy classes.
         masks={}
         self.assertGreaterEqual(len(crest.ROLES),12)
         for key,req,_,_ in crest.ROLES:
@@ -98,7 +162,7 @@ class Crest(unittest.TestCase):
                 self.assertGreater(length,1024)
                 role_masks.add(hashlib.sha256(raw[38:38+length]).digest())
                 colors.add(hashlib.sha256(raw).digest())
-            self.assertEqual(len(colors),4)
+            self.assertEqual(len(colors),1)
             self.assertEqual(len(role_masks),1,'Tier changed projected shape: '+key)
             masks.setdefault(next(iter(role_masks)),set()).add(key)
             ru=crest.crest_art(req,True)
@@ -153,13 +217,20 @@ class Crest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 project_share({'signal':{**mark,**override}})
 
-    def test_redraw_has_to_exist_in_this_story(self):
+    def test_legacy_redraw_has_to_exist_in_this_story(self):
         self.assertEqual(crest.pick_echo(['drake','buttons','puppet']),'buttons')
         self.assertEqual(crest.pick_echo(['puppet','drake']),'puppet')
         self.assertIsNone(crest.pick_echo([]))
         self.assertIsNone(crest.pick_echo(['unapproved asset']))
         script=(ROOT/'assets/js/studio.js').read_text('utf8')
-        for key in crest.ECHO_ORDER:self.assertIn(key+':[',script)
+        self.assertEqual(crest.ECHO_IDS,{'buttons','puppet','drake','fine','charlie','harold',
+                                        'dont_touch','three_am','refactor','new_chat','automate','mystery_fix'})
+        guide=(ROOT/'references/ARCHETYPES.md').read_text('utf8')
+        for key in crest.ECHO_IDS:
+            self.assertIn(f'| `{key}` |',guide)
+            self.assertEqual(project_share({'echo':key}),{'echo':key})
+        for key in crest.ECHO_IDS.union(crest.ECHO_ORDER):
+            self.assertIn(key+':[',script)
         body=script.split('function echoPoster(){',1)[1].split('function calendarPrint()',1)[0]
         self.assertNotRegex(body,r'drawImage|document\.|data\.cards|\.caption|\.body|\.subtitle')
         self.assertNotIn('bugFamily',script)
@@ -195,8 +266,22 @@ class Crest(unittest.TestCase):
             self.assertNotIn('rpg-medal',re.search(r'<section class="slide [^>]+layout-class .*?</section>',html,re.S)[0])
             self.assertEqual(before,stats.read_bytes())
             spec=d/'unapproved.json'
-            deck['share']['echo']='buttons'
+            deck['share']['echo']='../../buttons'
             spec.write_text(json.dumps(deck),encoding='utf8')
             result=render(spec)
             self.assertNotEqual(result.returncode,0)
-            self.assertIn(b'internal artwork fields',result.stderr)
+            self.assertIn(b'share.echo',result.stderr)
+
+    def test_archetype_stickers_are_tailored_and_numeric_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            s=sample_native(Path(tmp)/'fake')
+            stickers=crest.archetype_stickers(s,2026)
+            self.assertEqual(set(stickers),set(crest.CURATED))
+            for arch,items in stickers.items():
+                self.assertTrue(2<=len(items)<=3,arch)
+                self.assertEqual(len(set(items)),len(items),arch)
+                for label in items:
+                    self.assertRegex(label,r'^(?:\d|Peak hour: \d\d:00)')
+            self.assertNotEqual(stickers['Skill Collector'],stickers['Midnight Shipper'])
+            self.assertNotEqual(stickers['Clean-Slate Rewriter'],stickers['One-Word Commander'])
+            self.assertEqual(crest.archetype_stickers(None,2026),{})

@@ -122,9 +122,21 @@
 /* The still is always present, including before the first painted frame.
    The moving canvas is decorative; it cannot intercept hold or swipe. */
 .crest-dial .crest-motion{display:none;pointer-events:none;position:absolute;inset:0;margin:auto;width:75%;height:auto;max-height:none;filter:drop-shadow(0 11px 12px #08051f42)}
-.crest .crest-dial[data-shape=ring] :is(.crest-motion,.crest-object){filter:drop-shadow(0 0 15px color-mix(in srgb,var(--hot) 40%,transparent))}
+.crest .crest-dial[data-kinetic] :is(.crest-motion,.crest-object){
+  width:79%;filter:drop-shadow(0 6px 12px #1005208c) drop-shadow(0 0 9px #ffacd139)
+}
 @media screen and (prefers-reduced-motion:no-preference){
  .enhanced #slides .active .crest-dial[data-kinetic] .crest-object{animation:none}
  .enhanced #slides .active .crest-dial[data-live] .crest-object{visibility:hidden}
  .enhanced #slides .active .crest-dial[data-live] .crest-motion{display:block}
 }
+
+/* One plate per personal issue. Keep a little depth without redrawing the
+   family silhouette over a specific sculpt. The still is the export source. */
+@media screen and (prefers-reduced-motion:no-preference){
+ .enhanced #slides .active .crest-dial[data-motif]:not([data-kinetic]) .crest-object{
+   animation:press-crest .76s cubic-bezier(.17,.85,.25,1) both,cast-drift 5.6s .76s ease-in-out infinite}
+ .enhanced #slides .active .crest-dial[data-motif]:not([data-kinetic]):is([data-shape=bolt],[data-shape=shuttle],[data-shape=cursor]) .crest-object{--cast-angle:-5deg;--cast-lift:-4%}
+ .enhanced #slides .active .crest-dial[data-motif]:not([data-kinetic]):is([data-shape=keycap],[data-shape=folio],[data-shape=gauntlet]) .crest-object{--cast-angle:2deg;--cast-lift:-2%}
+}
+@keyframes cast-drift{0%,100%{rotate:0deg;translate:0 0}50%{rotate:var(--cast-angle,4deg);translate:0 var(--cast-lift,-3%)}}

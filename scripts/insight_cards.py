@@ -295,7 +295,7 @@ def rpg_scene(scene, s, year, index, kicker, title, body, detail, ru):
     return print_scene(scene, content, index, kicker, title, body, detail, ru, s, year)
 
 
-def print_scene(scene, content, index, kicker, title, body, detail, ru, s=None, year=None, *, crest_shape=None):
+def print_scene(scene, content, index, kicker, title, body, detail, ru, s=None, year=None, *, crest_shape=None, archetype=None):
     """Pure presentation layer used after binding. No data-reading or classification."""
     hero, unit, rows, chips, foot = content
     tone = ''
@@ -303,7 +303,7 @@ def print_scene(scene, content, index, kicker, title, body, detail, ru, s=None, 
         marks=s['badge_ids']
         skin=crest.edition(marks, s.get('version',2)==2)
         tone=f' data-class="{skin["class_id"]}" data-rarity="{skin["rarity"]}"'
-        art=crest.crest_art(marks,ru,s.get('version',2)==2,shape=crest_shape)
+        art=crest.crest_art(marks,ru,s.get('version',2)==2,shape=crest_shape,archetype=archetype)
     elif scene == 'toolkit' and s:
         recap=av.skill_recap(s,ru)
         art=av.skill_board(recap,ru)

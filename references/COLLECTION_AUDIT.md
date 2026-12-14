@@ -56,6 +56,12 @@ The columns describe parser capability, not a promise that every local file cont
 
 ## Integration and remaining limits
 
+### Follow-up origin audit · 2026-12-14
+
+The earlier storage-coverage checks did not establish personal origin. The bounded corrected edition contained 238 Codex threads / 1,680 accepted prompts, all with `source=vscode`; independent metadata inspection found 202 `thread_source=user` and 36 `thread_source=automation`. Those 36 automatic threads account for 51 accepted prompts and must leave the personal denominator. Of 199 threads whose accepted prompts were only in SQLite, 163 are explicitly user-origin and 36 automatic; another 39 user threads are shared with JSONL and counted once. The previously reported “187 recovered personal sessions” was only the net difference 238−51 from an older headline, not an identified cohort, and is superseded.
+
+Independent checks matched all 1,680 frozen prompt fingerprints to source records. Available client IDs, exact content/time across thread IDs and complete ordered dialog sequences did not establish duplicate threads. Repeated local item IDs with different content/time are not a basis for global deduplication. Optional `thread_source`/`originator` now reach both source adapters, including interrupted records and JSONL mirrors; synthetic tests cover these boundaries. This does not certify every historical snapshot or full application history. Private receipts: `_local/experiments/codex-cohort-audit-20261214/`. The owner requested a separate next-session audit of all saved collections against current Codex, Claude Code and Antigravity sources.
+
 - `collect.py` still creates one new sealed snapshot. Evidence on/off must produce identical statistics. Existing publications are never resealed or silently rewritten.
 - Native SQLite feeds the same human-prompt, tool, calendar and Atlas gates as native JSONL. It is not a second independently summed dataset. Reasoning and hooks are excluded by typed SQL selection; tool output bodies and search result payloads are removed before entering the telemetry adapter.
 - Source metadata classifies child threads before user prompts are counted. Missing metadata is reported, not assumed foreground.

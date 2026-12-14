@@ -81,6 +81,8 @@
     "Partial native token metrics in coding_metrics; not billing or quota.",
     "Codex projected SQLite history and item_completed records are joined with JSONL; matching storage mirrors count once.",
     "Supplementary indexes, prompt histories, caches and lifetime counters have separate denominators and never backfill canonical prompt totals.",
+    "Claude SDK/automation origin turns and their replies are excluded from personal dialogue and foreground telemetry; human-origin Desktop SDK turns remain eligible. Automated coverage is separate in coding_metrics.automated_by_source.",
+    "Codex thread_source=automation is excluded independently of vscode/cli transport; paired SQLite origin metadata also gates JSONL mirrors. Explicit exec and child threads remain outside personal sessions.",
     "Redaction is best effort.",
     "dominant_language is heuristic and intended primarily for Russian/English/mixed routing."
   ],

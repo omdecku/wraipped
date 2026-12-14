@@ -10,6 +10,7 @@ from coding_metrics import CodingMetrics, antigravity_files, ag_session, ag_user
 from codex_store import CodexHistory, records, message as projected_message
 from source_inventory import supplementary, coverage_diagnostics
 from claude_export import parse_claude_export
+from session_origin import foreground_claude, codex_origin
 UTC = dt.timezone.utc
 
 RU_STOPS = {"и","в","на","что","это","как","не","по","с","я","ты","мы","но","да","к","у","из","за","еще","ещё","там","надо","может","если","вот","так","мне","тебе"}
@@ -125,12 +126,16 @@ def codex_mirrors(path):
     return skip
 
 
-def parse(path, source, stats, metadata=False, store=None, seen_uuids=None):
+def parse(path, source, stats, metadata=False, store=None, seen_uuids=None, origins=None):
     cwd = None
     session = ag_session(path) if source == "antigravity" else file_stem(path)
     mirrors = codex_mirrors(path) if source == 'codex' and store is None else set()
     subagent = False
-    for line_no, r in records(path, source, stats, store):
+    automated = False
+    rows = records(path, source, stats, store)
+    if source == 'claude':
+        rows = foreground_claude(rows, stats, session)
+    for line_no, r in rows:
         if not isinstance(r, dict):
             continue
         if source == 'claude':
@@ -164,11 +169,12 @@ def parse(path, source, stats, metadata=False, store=None, seen_uuids=None):
             if r.get('type') == 'session_meta':
                 cwd = p.get('cwd')
                 session = p.get('id') or session
-                src_meta=p.get('source')
-                subagent=(bool(p.get('parent_thread_id'))
-                          or (isinstance(src_meta,dict) and ('subagent' in src_meta or 'sub_agent' in src_meta))
-                          or p.get('originator')=='codex_exec'
-                          or src_meta=='exec')
+                origin = codex_origin(p) or codex_origin((origins or {}).get(session,{}))
+                subagent = origin in ('subagent','exec')
+                automated = origin == 'automation'
+            if automated:
+                stats['codex_automated_records'] += 1
+                continue
             if subagent: continue
             projected = p.get('item') if r.get('type') == 'event_msg' and p.get('type') == 'item_completed' else None
             if isinstance(projected, dict):
@@ -261,6 +267,10 @@ def main():
 
     issues = collections.Counter()
     files, coverage, searched = inventory(a, issues)
+    # Read each typed store once; its origin metadata gates JSONL mirrors too.
+    stores = {path:CodexHistory(path,issues).load() for source,path in files
+              if source == 'codex' and path.suffix == '.sqlite'}
+    origins_by_root = {path.parent:store.origins for path,store in stores.items() if store.audit['status']=='ok'}
 
     seen, days, sessions = set(), set(), set()
     monthly, sources, roles, phrases = collections.Counter(), collections.Counter(), collections.Counter(), collections.Counter()
@@ -282,14 +292,15 @@ def main():
 
     for (source, path), profile in sorted(files.items(), key=lambda i: (i[0][1].suffix == '.sqlite', str(i[0]))):
         try:
-            store = CodexHistory(path, issues).load() if source == 'codex' and path.suffix == '.sqlite' else None
+            store = stores.get(path)
+            origins = origins_by_root.get(Path(profile['root'])) if source == 'codex' else None
             if store is not None:
                 store_audit.append(dict(source=source, **store.audit))
                 if store.audit['status'] != 'ok':
                     continue
             if not a.explore:
-                coding.scan(path,source,timestamp,store=store)
-            for src, sid, stamp, role, s, rid, cwd in parse(path, source, issues, metadata=True, store=store, seen_uuids=claude_seen_uuids):
+                coding.scan(path,source,timestamp,store=store,origins=origins)
+            for src, sid, stamp, role, s, rid, cwd in parse(path, source, issues, metadata=True, store=store, seen_uuids=claude_seen_uuids,origins=origins):
                 if stamp.year != a.year:
                     continue
                 key = hashlib.sha256(f'{src}|{sid}|{stamp.isoformat()}|{role}|{s}'.encode()).hexdigest()
@@ -447,6 +458,8 @@ def main():
         'Partial native token metrics in coding_metrics; not billing or quota.',
         'Codex projected SQLite history and item_completed records are joined with JSONL; matching storage mirrors count once.',
         'Supplementary indexes, prompt histories, caches and lifetime counters have separate denominators and never backfill canonical prompt totals.',
+        'Claude SDK/automation origin turns and their replies are excluded from personal dialogue and foreground telemetry; human-origin Desktop SDK turns remain eligible. Automated coverage is separate in coding_metrics.automated_by_source.',
+        'Codex thread_source=automation is excluded independently of vscode/cli transport; paired SQLite origin metadata also gates JSONL mirrors. Explicit exec and child threads remain outside personal sessions.',
         'Redaction is best effort.',
         'dominant_language is heuristic and intended primarily for Russian/English/mixed routing.'
     ]
@@ -488,7 +501,7 @@ def main():
         if not any(t3_candidate == ex or ex in t3_candidate.parents for ex in excluded_roots):
             t3_home = t3_candidate
     out['supplementary_coverage'] = supplementary(coverage,a.year,issues,session_sink=supp_sessions,t3_home=t3_home)
-    parsed_session_ids = set(sessions) | {(s, sid) for (s, sid, _, _) in coding.events} | {(s, sid) for (s, sid, _) in coding.usage}
+    parsed_session_ids = set(sessions) | {(s, sid) for (s, sid, _, _) in coding.events} | {(s, sid) for (s, sid, _) in coding.usage} | coding.automated_sessions
     diagnostics = coverage_diagnostics(source_ranges, out['supplementary_coverage'], days,
                                        parsed_sessions=parsed_session_ids,
                                        supplementary_sessions=supp_sessions)

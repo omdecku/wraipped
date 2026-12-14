@@ -1,4 +1,5 @@
-/* SIGNAL: six hand-picked kinetic constructions and the original 48-orbit crest.
+/* SIGNAL: twelve kinetic portraits. Opal is the only live material.
+   Historical ink recipes are retained for offline reproduction of archived plates.
    The same painter supplies the deterministic print master and the active slide.
    No personal input, randomness or media dependencies. The clock is in seconds. */
 const paintCrest=(()=>{
@@ -33,11 +34,12 @@ return function paint(canvas,shape,finish,time){
   // 432 units of the original 520 x 452 dial fill the square Studio model slot.
   c.setTransform(U,0,0,U,-44*U,-10*U);
   c.clearRect(0,0,520,452);
-  const ink=swatches[finish];
+  const opal=finish==='opal';
+  const ink=swatches[opal?'epic':finish];
   if(shape==='ring'){ring(c,time,ink);return}
   const [hot,light,accent,violet,peach,shade,dark]=ink;
-  const classic=finish==='epic';
-  const clock={nautilus:9.7,swarm:7.8,ligature:8.5,shuttle:6.8,iris:8,folio:9};
+  const classic=opal||finish==='epic';
+  const clock={nautilus:9.7,swarm:7.8,ligature:8.5,shuttle:6.8,iris:8,folio:9,gyro:10.8,shift:9.2,cube:12.4,ridge:7.6,bloom:10.4};
   const p=tau*time/clock[shape],a=Math.max(0,time);
   c.lineCap=c.lineJoin='round';
 
@@ -101,7 +103,104 @@ return function paint(canvas,shape,finish,time){
       band(hoop(add(o,[0,1,0],b*r),[1,0,0],[0,.28,.96],r*Math.sqrt(1-b*b)*1.02),32,1.35,.72,ink,.12,2);
     }
   }
-  if(shape==='nautilus'){
+  if(shape==='gyro'){
+    // Three precessing gimbals share a glass core. Each has its own moving focus.
+    lens(.19*sin(p),.16*cos(p),-.22+.12*sin(p),1.04);
+    pearl([0,0,0],42,1);
+    for(let i=0;i<3;i++){
+      const b=tau*i/3+.12*sin(p+i*2.1),f=.98+.25*cos(p+i*2.1),u=polar(1,b,0);
+      const orbit=j=>hoop([0,0,0],u,polar(cos(f+j*.043),b+pi/2,sin(f+j*.043)),176+2.55*j,153+2*j);
+      for(let j=-5;j<=5;j++)band(orbit(j),88,j===0?3.5:2.05,.96,j===0?1:[0,2,3][i],(j+5)/13,6);
+      const alpha=.18+.334*i+(i===1?-1:1)*p/tau,mid=orbit(0);
+      band(q=>mid(alpha-.14*(1-q)*(i===1?-1:1)),24,4.2,1,1,.1,2);
+      dot(mid(alpha),10.2,1,1);
+      if(i!==1)flash(mid(alpha),19,p*2+i);
+    }
+  }else if(shape==='shift'){
+    // Three rounded triangular frames: a wave of elastic offsets, then an exact rest.
+    lens(-.40+.12*sin(p),-.35+.11*cos(p),-.19,1.27,2,2);
+    for(let i=-1;i<=1;i++){
+      const phase=p-i*.47,q=(1-cos(phase))*.5,
+        shift=(1-Math.exp(-4.3*q)*cos(8.7*q))-.65,
+        sway=i*.21*shift+.08*sin(phase),z=i*(63+15*sin(phase));
+      const tri=(s,l)=>{
+        const k=s*3,n=Math.floor(k+.000001),t=k-n,b=-pi/2+n*tau/3+sway,
+          d=149+6*cos(phase)+13*cos(l),r=32+3*cos(l),
+          rot=j=>polar(d,b+j*tau/3,0);
+        const A=rot(0),B=rot(1),C=rot(-1);
+        let x,y;
+        if(t<.28){
+          const h=t/.28;
+          x=A[0]+r*((1-h)**2*(C[0]-A[0])+h*h*(B[0]-A[0]))/d;
+          y=A[1]+r*((1-h)**2*(C[1]-A[1])+h*h*(B[1]-A[1]))/d;
+        }else{
+          const h=lerp(r/d,1-r/d,(t-.28)/.72);
+          x=lerp(A[0],B[0],h);y=lerp(A[1],B[1],h);
+        }
+        return [x+44*i*shift,y+30*i*shift+15,z+12*sin(l)];
+      };
+      for(let j=0;j<13;j++)band(s=>tri(s,tau*j/13),108,2.15,.88,j===0?1:[3,2,0][i+1],(i+1)*.26+j*.022,5);
+      for(let j=0;j<18;j++)band(s=>tri((j+.8)/18,tau*s),20,1.52,.8,0,j/24,1);
+      if(i>0)flash(tri(.39,0),17,p);
+    }
+  }else if(shape==='cube'){
+    // The six planes of a hypercube: project in W, then through the camera.
+    lens(-.51+.16*cos(p),.59+.19*sin(p),-.08+.095*cos(p),1.01);
+    const phi=.32*sin(p),eps=.18*cos(2*p);
+    function cube(pt){
+      const [a,b,c,d]=pt,x=a*cos(phi)-d*sin(phi),w=a*sin(phi)+d*cos(phi),
+        y=b*cos(eps)-w*sin(eps),v=b*sin(eps)+w*cos(eps),s=80/(1-.32*v);
+      return [x*s,y*s,c*s];
+    }
+    for(let k=0;k<4;k++)for(let l=k+1;l<4;l++){
+      const rest=[0,1,2,3].filter(v=>v!==k&&v!==l);
+      for(let i of [-1,1])for(let j of [-1,1]){
+        const face=[0,0,0,0];face[rest[0]]=i;face[rest[1]]=j;
+        const path=(s,b)=>{
+          let a=s*4,n=Math.min(3,Math.floor(a)),t=a-n,r=b*(2*t-1);
+          face[k]=[r,b,-r,-b][n];face[l]=[-b,r,b,-r][n];return cube(face);
+        };
+        for(let q=0;q<4;q++)band(s=>path(s,1-.054*q),24,q===0?2.45:1.72,q===0?.97:.72,l===3?3:q===0?1:0,q*.18+.02*k,4);
+      }
+    }
+    const sweep=t=>cube([t,-1,1,1]);
+    dot(sweep(.96*sin(2*p)),7,1,1);flash(sweep(.96*sin(2*p)),15,p*2);
+  }else if(shape==='ridge'){
+    // A non-periodic-looking pulse on a periodic, corrugated print bed.
+    lens(-.60+.08*sin(p),-.48+.12*cos(p),-.08+.10*sin(p),1.13,-6,18);
+    const wave=(u,v)=>{
+      const x=296*(u-.5),z=244*(v-.5),
+        d=x+34*sin(v*tau-p)-25*sin(p),r=v-.52+.13*sin(1.7+p),
+        ridge=149*pulse(d,36)*pulse(r,.32)+47*pulse(d-88,28)*pulse(v-.72,.3),
+        trough=37*pulse(d+45,28)*pulse(v-.46,.36),
+        y=33-ridge+trough-26*cos(4*pi*u+v*pi-p)*sin(pi*v)+12*sin(2*p+v*tau);
+      return [x,y,z];
+    };
+    for(let j=0;j<47;j++){
+      const v=j/46,hot=Math.pow(.5+.5*cos(tau*v-p),13);
+      band(u=>wave(u,v),72,2.1+.63*hot,.98,hot>.68?1:0,v,3);
+    }
+    for(let j=0;j<22;j++)band(v=>wave(j/21,v),46,1.35,.8,j%5?3:1,j/30,3);
+    const v=.52-.13*sin(1.7+p),s=.5+(25*sin(p)-34*sin(v*tau-p))/296;
+    dot(wave(s,v),7,1,1);flash(wave(s,v),17,p*2);
+  }else if(shape==='bloom'){
+    // A double corolla: the outer seam opens a fraction before the inner one.
+    lens(-.46+.13*sin(p),.19+.13*cos(p),.10+.17*sin(p),1.11,-6,-3);
+    for(let row=0;row<2;row++)for(let i=0;i<6;i++){
+      const a=tau*i/6+row*pi/6,phase=p-.72*row-.34*sin(a),
+        open=.5-.5*cos(phase+1.22),l=1-row*.34;
+      const petal=(s,w)=>{
+        const curl=sin(pi*s),rz=9+s*(96+78*open)+14*curl,
+          b=a+.097*curl-.17*s*open+.074*cos(phase)*s,
+          u=rz*l,v=(35+12*open)*w*Math.pow(Math.max(0,curl),.9)*l,
+          z=-12+row*15+l*(s*(107-125*open)+62*curl+28*(1-sq(w))*curl+9*cos(2*phase)*s);
+        return [u*cos(b)-v*sin(b),u*sin(b)+v*cos(b),z];
+      };
+      for(let j=-5;j<=5;j++)band(s=>petal(s,j/5),36,Math.abs(j)===5?2.8:1.87,.93,Math.abs(j)===5?1:row?2:0,row*.24+(i/15),2);
+      if(!row&&i===5)flash(petal(1,0),17,phase);
+    }
+    pearl([0,0,28+7*sin(p)],26+4*cos(p),1);
+  }else if(shape==='nautilus'){
     // A tilted logarithmic shell. The small ribs dilate first; the mouth follows.
     lens(-.23+.085*cos(p),.19*sin(p),-.18+.19*cos(p),1.14,5,0);
     const shell=s=>{
@@ -216,7 +315,7 @@ return function paint(canvas,shape,finish,time){
     for(let j=0;j<5;j++)band(q=>page(1-.024*j,q,b),25,2.05,.98,1,.35,1);
     flash(page(.99,.035,b),16,p*2);
   }
-  const bias={nautilus:.8,swarm:.68,ligature:.4,shuttle:.4,iris:.5,folio:.75}[shape];
+  const bias={nautilus:.8,swarm:.68,ligature:.4,shuttle:.4,iris:.5,folio:.75,gyro:0.12,shift:0.56,cube:0.47,ridge:0.66,bloom:0.69}[shape];
   const cx=260+bias*((xmin+xmax)/2-260),cy=226+bias*((ymin+ymax)/2-226);
   const fit=Math.min(1,206/Math.max(cx-xmin,xmax-cx),206/Math.max(cy-ymin,ymax-cy));
   c.translate(260,226);c.scale(fit,fit);c.translate(-cx,-cy);
@@ -249,8 +348,8 @@ return function paint(canvas,shape,finish,time){
   for(const s of plate){
     const lit=clamp(.53+s.d/274);
     if(s.path){
-      c.globalAlpha=s.opacity*(.38+.615*lit);
-      c.lineWidth=(.82+.31*lit)*s.width;c.strokeStyle=gradients[s.ink];c.stroke(s.path);
+      c.globalAlpha=s.opacity*(opal?.41+.59*lit:.38+.615*lit);
+      c.lineWidth=(opal?.94+.45*lit:.82+.31*lit)*s.width;c.strokeStyle=gradients[s.ink];c.stroke(s.path);
     }else{
       const {x,y,r,ink}=s;
       c.globalAlpha=1;
@@ -296,7 +395,7 @@ const syncCrest=(()=>{
       if(shape!=='ring'||clock%5<1.22||canvas.width!==w||!dial.hasAttribute('data-live')){
         if(w!==canvas.width){canvas.width=w;canvas.height=w}
         if(!canvas.getContext('2d'))return;
-        paintCrest(canvas,shape,dial.parentElement.dataset.rarity,clock);
+        paintCrest(canvas,shape,'opal',clock);
         dial.setAttribute('data-live','');
       }
     }

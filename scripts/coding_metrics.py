@@ -7,6 +7,7 @@ from native_metrics import (SignalNative, category, valid_model_id,
                            _claude_diff, patch_lines, _TOOL_RESPONSE, _TOOL_FAILURE)
 from pricing import SignalPrice
 from codex_store import records, project, iso
+from session_origin import foreground_claude, codex_origin
 
 
 def ident(*parts):
@@ -72,6 +73,7 @@ class CodingMetrics:
         self._claude_search_owner={}; self._claude_sub_search_owner={}
         self.sub_usage={}; self.sub_searches={}; self.sub_edits={}; self.sub_models=defaultdict(set); self.sub_files=Counter()
         self.sub_price=SignalPrice(year,allow_sidechain=True)
+        self.automated_sessions=set(); self.automated_records=Counter()
     def record(self,src,sid,stamp,kind,key,name=None):
         if stamp and stamp.year==self.year:
             self.events[(src,sid,kind,str(key))]=name
@@ -82,17 +84,31 @@ class CodingMetrics:
         elif stamp and stamp.year==self.year and isinstance(model,str) and model and model!='<synthetic>':
             self.issues['unsupported_model_records']+=1
     def project(self,src,stamp,cwd):
-        if stamp and stamp.year==self.year and isinstance(cwd,str) and cwd:
-            self.projects[src].add(ident(cwd.replace('\\','/').rstrip('/')))
-    def scan(self,path,src,timestamp,store=None,subagent_only=False):
+        if stamp and stamp.year==self.year and isinstance(cwd,str) and cwd.strip():
+            norm=cwd.strip().replace('\\','/').rstrip('/')
+            if norm.startswith('//?/') and re.match(r'^[A-Za-z]:', norm[4:]):
+                norm=norm[4:]
+            if re.match(r'^[A-Za-z]:', norm):
+                norm=norm.casefold()
+            if norm:
+                self.projects[src].add(ident(norm))
+    def scan(self,path,src,timestamp,store=None,subagent_only=False,origins=None):
         if src not in ('claude','codex','antigravity'): return
         if subagent_only:
             self.sub_files[src]+=1
         sid=ag_session(path) if src=='antigravity' else file_stem(path)
-        previous=None; prior_time=None; cwd=None; model=None; sub=False; calls={}; errors=set(); local_usage={}; local_sub_usage={}; file_seq=[]; sub_file_seq=[]; sub_codex_patches={}
+        previous=None; prior_time=None; cwd=None; model=None; sub=False; automated=False; calls={}; errors=set(); local_usage={}; local_sub_usage={}; file_seq=[]; sub_file_seq=[]; sub_codex_patches={}
         try:
             def native_rows():
-                for i,r in records(path,src,self.issues,store):
+                rows=records(path,src,self.issues,store)
+                if src=='claude':
+                    def excluded(session,row):
+                        stamp=timestamp(row.get('timestamp'))
+                        if stamp and stamp.year==self.year:
+                            self.automated_sessions.add((src,session))
+                            self.automated_records[src]+=1
+                    rows=foreground_claude(rows,self.issues,sid,excluded)
+                for i,r in rows:
                     yield i,r
                     p = r.get('payload') or {}
                     if src == 'codex' and isinstance(p,dict) and r.get('type') == 'event_msg' and p.get('type') == 'item_completed':
@@ -175,15 +191,21 @@ class CodingMetrics:
                     et=p.get('type')
                     if kind=='session_meta':
                         sid=str(p.get('id') or sid); cwd=p.get('cwd'); source=p.get('source')
-                        sub=(bool(p.get('parent_thread_id'))
-                             or (isinstance(source,dict) and ('subagent' in source or 'sub_agent' in source))
-                             or p.get('originator')=='codex_exec'
-                             or source=='exec')
+                        origin=codex_origin(p) or codex_origin((origins or {}).get(sid,{}))
+                        sub=origin in ('subagent','exec')
+                        automated=origin=='automation'
+                        if automated:
+                            continue
                         if sub:
                             self.sub_files[src]+=1
                         if self.native is not None:
                             if sub: self.native.child(t,sid,p)
                             else: self.native.feed(src,sid,t,r,p)
+                        continue
+                    if automated:
+                        if t and t.year==self.year:
+                            self.automated_sessions.add((src,sid))
+                            self.automated_records[src]+=1
                         continue
                     if sub:
                         if kind=='turn_context':
@@ -343,6 +365,10 @@ class CodingMetrics:
             if vals:share[f'{src}_working_directories']=len(vals)
         res={'events_by_source':{k:dict(v) for k,v in per.items()},'tool_categories_by_source':{k:dict(v) for k,v in tools.items()},'usage_by_source':{k:dict(v) for k,v in usage.items()},'observed_models_by_source':{k:sorted(v) for k,v in self.models.items()},'working_directories_by_source':{k:len(v) for k,v in self.projects.items()},'issues':dict(self.issues),'share_metrics':share,'scope':'Observed native records, foreground Claude/Codex only; subagent tokens/edits/searches tracked separately in subagents_by_source when present; Antigravity explicit model step counters/tool-call arrays (can include subagents); no cross-provider token total. Codex excludes initial snapshots and year-crossing intervals. Missing is not zero.'}
         subagents=self._subagent_summary()
+        if self.automated_sessions:
+            res['automated_by_source']={src:dict(sessions=sum(s==src for s,sid in self.automated_sessions),
+                                               records=self.automated_records[src])
+                                        for src in sorted(self.automated_records)}
         if subagents:
             res['subagents_by_source']=subagents
         return res

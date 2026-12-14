@@ -119,7 +119,7 @@ def bind_signal(story, stats):
     elected = [c for c in cards if c.get('insights') in SCENES]
     share = story.get('share') or {}
     approved = 'signal' in share
-    if any('_signal' in c or 'signal' in c for c in cards) or 'signal' in story:
+    if any('_signal' in c or 'signal' in c or '_crest_title' in c for c in cards) or 'signal' in story:
         raise ValueError('Never supply SIGNAL data in story JSON; choose insights by name')
     from extra_metrics import bind
     signal = bind(verified_signal(stats or {}),(stats or {}).get('atlas'),(stats or {}).get('date_range'))
@@ -182,10 +182,17 @@ def bind_signal(story, stats):
                 or switch.get('class') is not True
                 or not any(c['insights'] == 'class' for c in elected) or not share.get('metrics')):
             raise ValueError('Only share.signal.class=true (with optional archetype) is supported; introduce the measured class first')
-        key = signal['class_id']
         projected = crest.edition(signal['badge_ids'],signal['version']==2)
         if 'archetype' in switch:
-            projected['archetype'] = switch['archetype']
+            name = switch['archetype']
+            projected['archetype'] = name
+            # This exact public opt-in plus its approved family activates the
+            # new model. Old custom names (incl. Model Hopper) remain readable.
+            if type(name) is str and name in crest.CURATED:
+                local, family, _ = crest.CURATED[name]
+                chapter = next(c for c in elected if c['insights'] == 'class')
+                if chapter.get('crest_shape') == family and chapter['title'] in (local, name):
+                    chapter['_crest_title'] = name
         share['signal'] = projected
         if 'collectibles' in share:
             if signal['version'] != 2 or signal['class_id'] not in RPG_CLASSES:
@@ -303,7 +310,8 @@ def signal_scene(card, year, index, title, body, detail, ru, *, hour_marks=False
     if scene == 'class':
         from insight_cards import print_scene
         return print_scene('class', ('','',[],[],''), index, card['kicker'],title,body,'',ru,
-                           signal,year,crest_shape=card.get('crest_shape'))
+                           signal,year,crest_shape=card.get('crest_shape'),
+                           archetype=card.get('_crest_title'))
     else:
         readings = _counts(signal, scene, year, ru)
         peak = max(range(len(readings)), key=lambda n: readings[n][1])
@@ -323,6 +331,11 @@ def signal_scene(card, year, index, title, body, detail, ru, *, hour_marks=False
 
 def signal_markdown(card, year, ru):
     scene, signal = card['insights'], card['_signal']
+    if scene == 'class' and card.get('_crest_title'):
+        # The heading already names the story's selection. Do not append the
+        # unrelated badge fallback's name and criteria to a curated portrait.
+        tier = crest.portrait(signal['badge_ids'], signal['version'] == 2)[3]
+        return [('Редкость: ' + tier[2]) if ru else ('Rarity: ' + tier[1])]
     if scene in RPG_SCENES or scene == 'class' and signal['version'] == 2:
         lines=rpg_markdown(scene, signal, year, ru)
         if scene=='terminal' and card.get('_terminal_diff'):

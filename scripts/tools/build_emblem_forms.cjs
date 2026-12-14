@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* SIGNAL · depth plates. Original geometry, no model files, canvas or GPU.
- * Optional authoring step: node scripts/build_crest_forms.cjs <output> [key ...]
+ * Optional authoring step: node scripts/tools/build_emblem_forms.cjs <output> [--collectibles | key ...]
  * Requires sharp only to encode the 2D prints. The offline skill ships one
  * rendered WebP per role/ink, and embeds just the chosen one per edition.
  */
@@ -274,6 +274,8 @@ const models={
   }
 };
 
+const pins=require('./collectible_forms.cjs')({world,frame,solid,box,ball,tube,rod,arc,glint,pt,list});
+
 // Orthographic projection and deferred shading. Share one visibility buffer
 // between all four inks: rarity cannot change vertices, view or silhouette.
 const size=1440,out=960;
@@ -351,16 +353,19 @@ function lightmap({Z,NX,NY,NZ,K}){
     let tone=.09+.51*diff+.12*ny+film+iris+.05*u+.09*v+.20*edge;
     if(k===3)tone=.62*tone-.025;
     if(k===2)tone=.13+.87*tone;
+    // The enamel core glows through a curved lens. Give it its own source
+    // of light rather than a halo outside the silhouette (same tier mask).
+    if(k===4)tone=.13+.87*pow(clamp(nz+.1*ny-.06*nx),3.7);
     T[i]=clamp(tone);
     shine[i]=clamp(.72*key+.75*hot+.9*contour+.87*kick+.64*edge+
       .53*stripe(silk+.16,.025)*clamp(ry+.57));
-    ambient[i]=.21+.79*depth;
+    ambient[i]=k===4?1:.21+.79*depth;
   }
   return {Z,K,T,shine,ambient};
 }
 function develop({Z,K,T,shine,ambient},ink){
   const palette=films[ink].map(rgb),pixels=Buffer.alloc(size*size*4);
-  const colors=[[0,1,2,3,4,5],[0,1,6,7,4,5],[0,1,3,8,4,5],[0,1,6,7,4,5]];
+  const colors=[[0,1,2,3,4,5],[0,1,6,7,4,5],[0,1,3,8,4,5],[0,1,6,7,4,5],[1,2,6,3,8,5]];
   const lookup=colors.map(ramp=>list(1025,i=>{
     const t=i/1024*4.74,j=Math.floor(t);
     return mix(palette[ramp[j]],palette[ramp[j+1]],t-j);
@@ -376,21 +381,28 @@ function develop({Z,K,T,shine,ambient},ink){
   return pixels;
 }
 async function bake(key,output){
-  if(!Object.hasOwn(models,key))throw Error('Unknown SIGNAL model');
-  mesh=[];models[key]();
+  const idSet=Object.hasOwn(pins,key)?pins:models;
+  if(!Object.hasOwn(idSet,key))throw Error('Unknown SIGNAL model');
+  mesh=[];idSet[key]();
   const scene=lightmap(raster());
   for(const ink of Object.keys(films)){
-    const bytes=await sharp(develop(scene,ink),{raw:{width:size,height:size,channels:4}})
-      .resize(out,out).webp({quality:87,alphaQuality:100,effort:5,smartSubsample:true}).toBuffer();
+    const film=sharp(develop(scene,ink),{raw:{width:size,height:size,channels:4}}).resize(out,out);
+    const encode=q=>film.clone().webp({quality:q,alphaQuality:100,effort:5,smartSubsample:true}).toBuffer();
+    let bytes=await encode(87);
+    if(idSet===pins){
+      for(const q of [83,79,75,71]){if(bytes.length<125000)break;bytes=await encode(q)}
+      if(bytes.length>=125000)throw Error(key+' exceeds the 125 kB plate limit');
+    }
     fs.writeFileSync(path.join(output,key+'-'+ink+'.webp'),bytes);
     console.log(key,ink,bytes.length);
   }
 }
 async function main(){
   const [target,...keys]=process.argv.slice(2);
-  if(!target)throw Error('Usage: build_crest_forms.cjs <output> [key ...]');
+  if(!target)throw Error('Usage: build_emblem_forms.cjs <output> [--collectibles | key ...]');
   const dir=path.resolve(target);fs.mkdirSync(dir,{recursive:true});
-  for(const key of keys.length?keys:Object.keys(models))await bake(key,dir);
+  const request=keys.length===1&&keys[0]==='--collectibles'?Object.keys(pins):keys;
+  for(const key of request.length?request:Object.keys(models))await bake(key,dir);
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
 

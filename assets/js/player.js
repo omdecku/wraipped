@@ -298,8 +298,6 @@ const position=node('span','story-position'),notice=node('span','story-announcem
 position.setAttribute('aria-hidden','true');notice.setAttribute('role','status');
 viewer.querySelector('.chrome').prepend(progress);
 $('next').before(position);viewer.append(notice);
-const coverage=document.querySelector('.shell>.coverage');
-if(coverage)overview.append(coverage.cloneNode(true));
 const navIcons=['<path d="m9 5 10 7-10 7z"/>','<path d="M9 5v14M15 5v14"/>'];
 let activeDuration=8000,scrollGate=false,readingTimer=0,windowAway=false;
 function gate(){
