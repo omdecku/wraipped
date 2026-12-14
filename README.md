@@ -129,6 +129,12 @@ Use invented records in anything you share, including bug reports. Run
 `python -B examples/make_demo_stats.py --check` from the repository root.
 For the optional browser checks, see [Reproducing the screenshots](docs/SCREENSHOTS.md).
 
+## Acknowledgments
+
+Some slide concepts and telemetry mechanics were inspired by
+[DogukanK/wrapped-for-claude](https://github.com/DogukanK/wrapped-for-claude).
+All code, layouts, artwork and copy in WRAIPPED are written independently.
+
 ## License
 
 [MIT](LICENSE) for the original project. The bundled fonts retain their
