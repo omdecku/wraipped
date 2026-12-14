@@ -118,10 +118,15 @@ def discover(home, env, issues, excluded, searched):
         if env.get(name) and Path(env[name]).is_absolute():
             bases.append(absolute(Path(env[name])))
     for src, name in [('claude','CLAUDE_CONFIG_DIR'), ('codex','CODEX_HOME')]:
-        if env.get(name):
-            root = absolute(Path(env[name]))
-            yield src, root
-            yield from visit(src, root)
+        raw = env.get(name)
+        if raw:
+            parts = [p.strip() for p in raw.split(',') if p.strip()] if name == 'CLAUDE_CONFIG_DIR' else [raw.strip()]
+            for part in parts:
+                if not part:
+                    continue
+                root = absolute(Path(part))
+                yield src, root
+                yield from visit(src, root)
     for base in dict.fromkeys(bases):
         if blocked(base) or not directory(base, issues):
             continue

@@ -68,6 +68,8 @@ class CodingMetrics:
             self.native = SignalNative(year)
         self.year=year; self.events={}; self.usage={}; self.searches={}; self.issues=Counter(); self.models=defaultdict(set); self.projects=defaultdict(set); self.observed=defaultdict(set); self.pending={}
         self.seen_claude_uuids=set()
+        self._claude_usage_owner={}; self._claude_sub_usage_owner={}
+        self._claude_search_owner={}; self._claude_sub_search_owner={}
         self.sub_usage={}; self.sub_searches={}; self.sub_edits={}; self.sub_models=defaultdict(set); self.sub_files=Counter()
         self.sub_price=SignalPrice(year,allow_sidechain=True)
     def record(self,src,sid,stamp,kind,key,name=None):
@@ -120,7 +122,9 @@ class CodingMetrics:
                             server=u.get('server_tool_use') if isinstance(u,dict) else None
                             searches=server.get('web_search_requests') if isinstance(server,dict) else None
                             if mid and t and t.year==self.year and integer(searches):
-                                sk=(src,sid,str(mid))
+                                mid_s=str(mid)
+                                owner_sid=self._claude_sub_search_owner.setdefault(mid_s,sid)
+                                sk=(src,owner_sid,mid_s)
                                 self.sub_searches[sk]=max(searches,self.sub_searches.get(sk,0))
                             if mid and isinstance(u,dict) and all(integer(u.get(x)) for x in ('input_tokens','output_tokens')) and m.get('model')!='<synthetic>':
                                 fields=('input_tokens','output_tokens','cache_creation_input_tokens','cache_read_input_tokens')
@@ -149,7 +153,9 @@ class CodingMetrics:
                         server=u.get('server_tool_use') if isinstance(u,dict) else None
                         searches=server.get('web_search_requests') if isinstance(server,dict) else None
                         if mid and t and t.year==self.year and integer(searches):
-                            sk=(src,sid,str(mid))
+                            mid_s=str(mid)
+                            owner_sid=self._claude_search_owner.setdefault(mid_s,sid)
+                            sk=(src,owner_sid,mid_s)
                             self.searches[sk]=max(searches,self.searches.get(sk,0))
                         if mid and isinstance(u,dict) and all(integer(u.get(x)) for x in ('input_tokens','output_tokens')) and m.get('model')!='<synthetic>':
                             fields=('input_tokens','output_tokens','cache_creation_input_tokens','cache_read_input_tokens')
@@ -168,7 +174,11 @@ class CodingMetrics:
                 elif src=='codex':
                     et=p.get('type')
                     if kind=='session_meta':
-                        sid=str(p.get('id') or sid); cwd=p.get('cwd'); source=p.get('source');sub=bool(p.get('parent_thread_id')) or (isinstance(source,dict) and ('subagent' in source or 'sub_agent' in source))
+                        sid=str(p.get('id') or sid); cwd=p.get('cwd'); source=p.get('source')
+                        sub=(bool(p.get('parent_thread_id'))
+                             or (isinstance(source,dict) and ('subagent' in source or 'sub_agent' in source))
+                             or p.get('originator')=='codex_exec'
+                             or source=='exec')
                         if sub:
                             self.sub_files[src]+=1
                         if self.native is not None:
@@ -249,8 +259,14 @@ class CodingMetrics:
                 total=sum(v[2]-p[2] for _,p,v in sub_file_seq); key=(src,sid,'observed_deltas')
                 if key not in self.sub_usage or total>self.sub_usage[key][2]:self.sub_usage[key]=(sum(v[0]-p[0] for _,p,v in sub_file_seq),sum(v[1]-p[1] for _,p,v in sub_file_seq),total)
             for k,v in local_usage.items():
+                if k[0]=='claude':
+                    owner_sid=self._claude_usage_owner.setdefault(k[2],k[1])
+                    k=('claude',owner_sid,k[2])
                 if k not in self.usage or sum(v)>sum(self.usage[k]):self.usage[k]=v
             for k,v in local_sub_usage.items():
+                if k[0]=='claude':
+                    owner_sid=self._claude_sub_usage_owner.setdefault(k[2],k[1])
+                    k=('claude',owner_sid,k[2])
                 if k not in self.sub_usage or sum(v)>sum(self.sub_usage[k]):self.sub_usage[k]=v
         except OSError:self.issues['unreadable_telemetry_file']+=1
     def _subagent_summary(self):

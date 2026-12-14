@@ -39,6 +39,8 @@
     "active_days": 68,
     "streak_days": 68,
     "longest_session_prompts": 128,
+    "total_prompt_words": 7183,
+    "average_prompt_words": 4.4,
     "longest_prompt_words": 13,
     "one_word_prompts": 144,
     "rework_cue_prompts": 261,

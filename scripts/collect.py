@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Read-only local history collector with lightweight dominant-language detection."""
-import argparse, collections, datetime as dt, gzip, hashlib, json, re
+import argparse, collections, datetime as dt, gzip, hashlib, json, os, re
 from pathlib import Path
 from profile_discovery import inventory, subagent_inventory, absolute
 from share_metrics import Metrics, REWORK
@@ -37,7 +37,7 @@ def clean(s):
         return ''
     if re.search(r'-----BEGIN [A-Z ]*PRIVATE KEY-----', s):
         return '[REDACTED PRIVATE KEY]'
-    s = re.sub(r'(?i)\b(?:sk-[\w-]{12,}|gh[pousr]_[\w]{15,}|AIza[\w-]{20,}|Bearer\s+[\w.\-]{12,})', '[REDACTED]', s)
+    s = re.sub(r'(?i)\b(?:sk-[\w-]{12,}|gh[pousr]_[\w]{15,}|github_pat_[A-Za-z0-9_]{20,}|xox[abpr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|AIza[\w-]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|Bearer\s+[\w.\-]{12,})', '[REDACTED]', s)
     s = re.sub(r'(?im)\b(api[_-]?key|password|secret|token)\s*[:=]\s*[\"\']?[^\s\"\']{6,}', r'\1=[REDACTED]', s)
     s = re.sub(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b', '[EMAIL]', s)
     return s.strip()
@@ -165,7 +165,10 @@ def parse(path, source, stats, metadata=False, store=None, seen_uuids=None):
                 cwd = p.get('cwd')
                 session = p.get('id') or session
                 src_meta=p.get('source')
-                subagent=bool(p.get('parent_thread_id')) or (isinstance(src_meta,dict) and ('subagent' in src_meta or 'sub_agent' in src_meta))
+                subagent=(bool(p.get('parent_thread_id'))
+                          or (isinstance(src_meta,dict) and ('subagent' in src_meta or 'sub_agent' in src_meta))
+                          or p.get('originator')=='codex_exec'
+                          or src_meta=='exec')
             if subagent: continue
             projected = p.get('item') if r.get('type') == 'event_msg' and p.get('type') == 'item_completed' else None
             if isinstance(projected, dict):
@@ -477,7 +480,14 @@ def main():
     if store_audit:
         out['native_store_coverage'] = store_audit
     supp_sessions = {}
-    out['supplementary_coverage'] = supplementary(coverage,a.year,issues,session_sink=supp_sessions)
+    supp_sessions = {}
+    t3_home = None
+    if not a.no_defaults:
+        t3_candidate = absolute(Path(os.environ['T3_HOME'])) if os.environ.get('T3_HOME') else absolute(Path.home() / '.t3')
+        excluded_roots = {absolute(p) for p in a.exclude_home}
+        if not any(t3_candidate == ex or ex in t3_candidate.parents for ex in excluded_roots):
+            t3_home = t3_candidate
+    out['supplementary_coverage'] = supplementary(coverage,a.year,issues,session_sink=supp_sessions,t3_home=t3_home)
     parsed_session_ids = set(sessions) | {(s, sid) for (s, sid, _, _) in coding.events} | {(s, sid) for (s, sid, _) in coding.usage}
     diagnostics = coverage_diagnostics(source_ranges, out['supplementary_coverage'], days,
                                        parsed_sessions=parsed_session_ids,
@@ -543,8 +553,10 @@ def main():
             print('WARNING: Codex SQLite coverage is incomplete; inspect native_store_coverage and issues in stats.json.')
     if any(s['status'] in ('error','partial','unsupported') for row in out['supplementary_coverage'] for s in row['surfaces']):
         print('NOTICE: Some supplementary sources are partial or unsupported; inspect supplementary_coverage in stats.json.')
-    if out.get('coverage_diagnostics', {}).get('claude_transcripts_swept', {}).get('swept'):
-        print('NOTICE: Claude transcripts start >7 days after history/cache records (possible 30-day cleanupPeriodDays sweep); inspect coverage_diagnostics in stats.json.')
+    swept = out.get('coverage_diagnostics', {}).get('claude_transcripts_swept', {})
+    if swept.get('swept'):
+        days_hint = swept.get('retention_days', 30)
+        print(f'NOTICE: Claude transcripts start >7 days after history/cache records (possible {days_hint}-day cleanupPeriodDays sweep); inspect coverage_diagnostics in stats.json.')
     if out.get('coverage_diagnostics', {}).get('missing_sessions_by_source'):
         print('NOTICE: Some session IDs present in supplementary indexes/histories were not found in parsed transcripts; inspect coverage_diagnostics.missing_sessions_by_source in stats.json.')
 

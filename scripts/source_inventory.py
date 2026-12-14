@@ -115,7 +115,67 @@ def desktop_index(root, year, issues, session_out=None):
                 scope='Desktop index session starts and lifetime completed turns; not daily user messages')
 
 
-def supplementary(coverage, year, issues, session_sink=None):
+def _t3_usage_cache(t3_home, year, issues):
+    """Read-only summary of T3 Code's usage-scan-cache-v*.json when present; separate denominator."""
+    userdata = Path(t3_home) / 'userdata'
+    if not directory(userdata, issues):
+        return None
+    best = None
+    best_ver = -1
+    for p in children(userdata, issues):
+        m = re.fullmatch(r'usage-scan-cache-v(\d+)\.json', p.name)
+        if m and regular(p, issues):
+            ver = int(m.group(1))
+            if ver > best_ver:
+                best_ver = ver
+                best = p
+    if best is None:
+        return None
+    try:
+        data = read_json(best)
+        if not isinstance(data, dict) or not isinstance(data.get('files'), dict) or not isinstance(data.get('models'), list):
+            raise ValueError()
+        by_src = {}
+        for _, raw in data['files'].items():
+            if not isinstance(raw, dict):
+                continue
+            src = raw.get('p')
+            rows = raw.get('r')
+            if src not in ('claude', 'codex') or not isinstance(rows, list) or not rows:
+                continue
+            bucket = by_src.setdefault(src, dict(files=0, records=0, dates=Counter()))
+            matched_file = False
+            for row in rows:
+                if not isinstance(row, list) or len(row) < 9:
+                    continue
+                day = date_key(row[0], year, milliseconds=True)
+                if day:
+                    bucket['records'] += 1
+                    bucket['dates'][day] += 1
+                    matched_file = True
+            if matched_file:
+                bucket['files'] += 1
+        sources_out = {}
+        all_dates = Counter()
+        for src, b in sorted(by_src.items()):
+            if b['records']:
+                sources_out[src] = dict(files=b['files'], records=b['records'], dates=dict(sorted(b['dates'].items())))
+                all_dates.update(b['dates'])
+        surface = dict(
+            kind='t3_usage_cache',
+            status='ok',
+            cache_version=best_ver,
+            sources=sources_out,
+            dates=dict(sorted(all_dates.items())),
+            scope='T3 Code usage cache (tokens/timestamps only; separate from canonical transcript totals)',
+        )
+        return dict(source='t3-cache', surfaces=[surface])
+    except (OSError, ValueError):
+        issues['supplementary_source_error'] += 1
+        return dict(source='t3-cache', surfaces=[dict(kind='t3_usage_cache', status='error')])
+
+
+def supplementary(coverage, year, issues, session_sink=None, t3_home=None):
     result = []
     def sink_for(src, kind):
         if session_sink is None:
@@ -179,6 +239,19 @@ def supplementary(coverage, year, issues, session_sink=None):
                     out.update(first_dates)
                 return out
             add('application_counters',config,application_counts)
+            settings_path = root / 'settings.json'
+            if regular(settings_path, issues):
+                try:
+                    settings_data = read_json(settings_path)
+                    days = settings_data.get('cleanupPeriodDays') if isinstance(settings_data, dict) else None
+                    if type(days) is int and 1 <= days < 2**31:
+                        surfaces.append(dict(
+                            kind='retention_settings', status='ok',
+                            cleanup_period_days=days,
+                            scope='Configured Claude Code transcript retention (cleanupPeriodDays in settings.json)',
+                        ))
+                except (OSError, ValueError):
+                    issues['supplementary_source_error'] += 1
             scheduled=root/'scheduled-tasks'
             if directory(scheduled,issues):
                 surfaces.append(dict(kind='configured_schedules',status='ok',
@@ -276,6 +349,10 @@ def supplementary(coverage, year, issues, session_sink=None):
                 surfaces.append(dict(kind='protobuf_conversations',status='unsupported' if count else 'empty',files=count,
                                      scope='Binary conversation files inventoried only; no speculative decoding'))
         result.append(dict(source=src,surfaces=surfaces))
+    if t3_home is not None:
+        t3_row = _t3_usage_cache(t3_home, year, issues)
+        if t3_row is not None:
+            result.append(t3_row)
     return result
 
 
@@ -290,8 +367,18 @@ def coverage_diagnostics(observed_source_ranges, supplementary_rows, active_days
     supp_dates_by_source = {}
     claude_supp_dates = set()
     first_seen = {}
+    claude_retention_days = None
     for row in supplementary_rows:
         src = row.get('source')
+        if src == 't3-cache':
+            for surf in row.get('surfaces', ()):
+                if surf.get('status') == 'ok' and isinstance(surf.get('sources'), dict):
+                    for t3_src, t3_info in surf['sources'].items():
+                        if t3_src in ('claude', 'codex') and isinstance(t3_info.get('dates'), dict):
+                            supp_dates_by_source.setdefault(t3_src, set()).update(t3_info['dates'].keys())
+                            if t3_src == 'claude':
+                                claude_supp_dates.update(t3_info['dates'].keys())
+            continue
         if src not in ('claude', 'codex', 'antigravity'):
             continue
         bucket = supp_dates_by_source.setdefault(src, set())
@@ -299,6 +386,10 @@ def coverage_diagnostics(observed_source_ranges, supplementary_rows, active_days
             if surf.get('status') not in ('ok', 'partial'):
                 continue
             kind = surf.get('kind')
+            if src == 'claude' and kind == 'retention_settings':
+                rd = surf.get('cleanup_period_days')
+                if type(rd) is int and rd >= 1:
+                    claude_retention_days = rd if claude_retention_days is None else min(claude_retention_days, rd)
             for field in ('dates', 'created_dates', 'updated_dates', 'last_user_input_dates'):
                 mapping = surf.get(field)
                 if isinstance(mapping, dict):
@@ -313,6 +404,8 @@ def coverage_diagnostics(observed_source_ranges, supplementary_rows, active_days
                         first_seen[src] = d
 
     diag = {}
+    if claude_retention_days is not None:
+        diag['claude_retention_days'] = claude_retention_days
     if first_seen:
         diag['earliest_known_dates'] = dict(sorted(first_seen.items()))
 
@@ -350,11 +443,16 @@ def coverage_diagnostics(observed_source_ranges, supplementary_rows, active_days
         supp_first = min(claude_supp_dates)
         claude_range = observed_source_ranges.get('claude') if isinstance(observed_source_ranges, dict) else None
         tr_first = claude_range['first'][:10] if isinstance(claude_range, dict) and claude_range.get('first') else None
+        eff_days = claude_retention_days if claude_retention_days is not None else 30
+        configured = claude_retention_days is not None
+        ret_desc = (f'cleanupPeriodDays={eff_days} in settings.json' if configured
+                    else 'Claude Code defaults to cleanupPeriodDays=30')
         if tr_first is None:
             diag['claude_transcripts_swept'] = dict(
                 swept=True, transcript_first=None, supplementary_first=supp_first, gap_days=None,
-                note='No Claude transcripts found for this year, while history/cache records exist. '
-                     'Claude Code defaults to cleanupPeriodDays=30; consider raising it in ~/.claude/settings.json.')
+                retention_days=eff_days, retention_configured=configured,
+                note=f'No Claude transcripts found for this year, while history/cache records exist. '
+                     f'{ret_desc}; consider raising it in ~/.claude/settings.json.')
         else:
             try:
                 gap = (date.fromisoformat(tr_first) - date.fromisoformat(supp_first)).days
@@ -363,6 +461,7 @@ def coverage_diagnostics(observed_source_ranges, supplementary_rows, active_days
             if gap > 7:
                 diag['claude_transcripts_swept'] = dict(
                     swept=True, transcript_first=tr_first, supplementary_first=supp_first, gap_days=gap,
-                    note='Claude transcripts start more than 7 days after history/cache dates. '
-                         'Claude Code defaults to cleanupPeriodDays=30; detailed metrics only cover surviving transcripts.')
+                    retention_days=eff_days, retention_configured=configured,
+                    note=f'Claude transcripts start more than 7 days after history/cache dates. '
+                         f'{ret_desc}; detailed metrics only cover surviving transcripts.')
     return diag
