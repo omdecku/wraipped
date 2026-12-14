@@ -174,7 +174,6 @@ def phrase_scene(card,index,ru):
     first,*rest=card['items']
     n=first['value']
     unit=form(n,'раз','раза','раз') if ru else 'times'
-    note='Избранные реплики целиком, без учёта регистра и знаков в конце.' if ru else 'Selected whole messages, ignoring case and final punctuation.'
     q1,q2=('«','»') if ru else ('“','”')
     lead=f'{q1}{E(first["label"])}{q2}'
     lines=''.join(f'<li><span>{E(x["label"])}</span><b>×{_number(x["value"],ru)}</b></li>' for x in rest)
@@ -183,4 +182,4 @@ def phrase_scene(card,index,ru):
     return (f'<section class="slide rank layout-phrases theme-0" data-index="{index}" aria-label="{label}">'
             f'<div class="scene"><div class="copy"><div class="story-heading"><p class="story-rubric">{label}</p>'
             f'<h1 class="headline">{lead}</h1></div><p class="phrase-count"><strong>{_number(n,ru)}</strong> {unit}</p></div>'
-            f'{board}<footer class="phrase-scope"><b>{E(card["body"])}</b><span>{note}</span></footer></div></section>')
+            f'{board}<footer class="phrase-scope"><b>{E(card["body"])}</b></footer></div></section>')
