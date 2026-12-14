@@ -133,7 +133,6 @@ For the optional browser checks, see [Reproducing the screenshots](docs/SCREENSH
 
 Some slide concepts and telemetry mechanics were inspired by
 [DogukanK/wrapped-for-claude](https://github.com/DogukanK/wrapped-for-claude).
-All code, layouts, artwork and copy in WRAIPPED are written independently.
 
 ## License
 
